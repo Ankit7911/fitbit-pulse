@@ -16,6 +16,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState, Linking, PermissionsAndroid, Platform, type AppStateStatus, type Permission } from "react-native";
 import { BleErrorCode, BleManager, ScanMode, State, type BleError, type Device, type Subscription } from "react-native-ble-plx";
 import { bondedDevices } from "../../modules/pulse-bt";
+import { hasWidgets, widgetsAvailable } from "../../modules/pulse-widgets";
 import { backoffMs, HR_MEASUREMENT_UUID, HR_SERVICE_UUID, looksLikeFitbit, parseHrMeasurementBase64, rankDevices, sameUuid } from "./bleHr";
 
 export const DEVICE_KEY = "pulse.ble.device";
@@ -903,6 +904,9 @@ class LiveHeartRate {
   private async releaseForBackground() {
     this.bgTimer = null;
     if (this.foreground()) return;
+    try {
+      if (widgetsAvailable() && hasWidgets()) return;
+    } catch {}
     const target = this.want;
     await this.dropWant();
     // Picked up again when Pulse comes back (maybeConnect), whatever the auto-connect setting: this was a pause.

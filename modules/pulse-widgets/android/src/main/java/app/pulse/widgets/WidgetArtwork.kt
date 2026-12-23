@@ -127,11 +127,11 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     val r = d / 2 - 5 * k
     val oval = RectF(cx - r, cy - r, cx + r, cy + r)
     val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT; color = track; strokeWidth = 5.5f * k }
-    c.drawArc(oval, -86f, 352f, false, stroke)
+    c.drawArc(oval, -90f, 360f, false, stroke)
     val progress = metric?.optDouble("progress", Double.NaN) ?: Double.NaN
     if (valid && progress.isFinite() && progress > 0) {
       stroke.color = dataColor(metric); stroke.strokeWidth = 6 * k
-      c.drawArc(oval, -86f, 352f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
+      c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
     }
     val hole = d - 16 * k
     val valueP = paint(if (valid) fg else muted, hole * .34f, numeric, -.01f, scaled = false)

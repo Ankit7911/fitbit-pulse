@@ -6,6 +6,7 @@
 import * as React from "react";
 import { liveBle, type BlePermission, type BleSnapshot, type LiveSample } from "@/health/ble";
 import { rmssd as rmssdOf, RR_WINDOW_MS, since, stampRr, TRACE_MS, type RrBeat } from "@/health/bleHr";
+import { clearLiveHr, hasWidgets, publishLiveHr, widgetsAvailable } from "../../modules/pulse-widgets";
 
 export type { BleDevice, BlePermission, BleRadio, BleSnapshot, FoundDevice, LiveStatus } from "@/health/ble";
 
@@ -88,6 +89,7 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
     const offStatus = liveBle.subscribe(() => {
       const st = liveBle.getSnapshot().status;
       if (st === "live" || st === "lost" || st === "connecting") return;
+      void clearLiveHr().catch(() => {});
       const r = raw.current;
       if (r.bpm === null && !r.history.length && !r.beats.length) return;
       raw.current = emptyRaw();
@@ -95,12 +97,21 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
       timer = null;
       setData(EMPTY);
     });
+    let lastWidgetPush = 0;
     const off = liveBle.onSample((s: LiveSample) => {
       const r = raw.current;
       if (s.bpm > 0) {
         r.history.push({ t: s.t, bpm: s.bpm });
         r.bpm = s.bpm;
         r.lastBeatAt = s.t;
+        if (s.t - lastWidgetPush >= 2000) {
+          lastWidgetPush = s.t;
+          try {
+            if (widgetsAvailable() && hasWidgets()) {
+              void publishLiveHr(s.bpm, Math.floor(s.t / 1000)).catch(() => {});
+            }
+          } catch {}
+        }
       }
       if (s.rrMs.length) r.beats.push(...stampRr(s.rrMs, s.t));
       r.contact = s.contact;

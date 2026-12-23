@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Pulse",
-    "slug": "pulse",
+    "name": "Fitbit",
+    "slug": "fitbit-pulse",
     "platforms": [
       "android"
     ],
@@ -12,12 +12,12 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0f1113",
+        "backgroundColor": "#0a0d12",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "in.portlabs.pulse",
+      "package": "com.family.fitbitpulse",
       "permissions": [
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_DISTANCE",
@@ -98,7 +98,7 @@
       [
         "react-native-ble-plx",
         {
-          "isBackgroundEnabled": false,
+          "isBackgroundEnabled": true,
           "modes": [],
           "neverForLocation": true
         }

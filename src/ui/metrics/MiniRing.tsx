@@ -9,9 +9,9 @@ export type MiniRingVariant = "sleep" | "recovery" | "strain";
 
 const MAX: Record<MiniRingVariant, number> = { sleep: 100, recovery: 100, strain: 100 };
 const D = 22;
-/** Every ring opens with a 4 degree gap each side of 12 o'clock: the arc runs 4 to 356 degrees clockwise. */
-export const ARC_FROM = 4;
-export const ARC_SWEEP = 352;
+/** Every ring is a full closed 360° circle starting at 12 o'clock. */
+export const ARC_FROM = 0;
+export const ARC_SWEEP = 360;
 
 /**
  * The header's 22 px ring (ScoreDial `mini`, spec §5.1 v2): 3 px stroke, no centre text, the 4° gap at 12 o'clock.

@@ -21,6 +21,20 @@ class PulseWidgetsModule : Module() {
       if (WidgetCache.write(ctx, snapshot, epoch.toLong())) updateAllWidgets(ctx)
     }
     AsyncFunction("clear") { val ctx = context(); WidgetCache.clear(ctx); updateAllWidgets(ctx) }
+    AsyncFunction("publishLiveHr") { bpm: Double, ts: Double ->
+      val ctx = context()
+      val value = bpm.toInt()
+      val at = ts.toLong()
+      if (value > 0 && at > 0L) {
+        WidgetCache.writeLiveHr(ctx, value, at)
+        updateAllWidgets(ctx)
+      }
+    }
+    AsyncFunction("clearLiveHr") {
+      val ctx = context()
+      WidgetCache.clearLiveHr(ctx)
+      updateAllWidgets(ctx)
+    }
     Function("isPinSupported") { Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(context()).isRequestPinAppWidgetSupported }
     Function("requestPin") { size: String ->
       val ctx = context()

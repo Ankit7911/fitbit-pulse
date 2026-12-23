@@ -52,11 +52,11 @@ internal fun renderWidget(context: Context, manager: AppWidgetManager, id: Int) 
   val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
   val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, if (size == WidgetSize.SMALL) 140 else 300).coerceIn(100, 800)
   val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, if (size == WidgetSize.LARGE) 320 else 160).coerceIn(110, 800)
-  manager.updateAppWidget(id, widgetViews(context, id, size, WidgetCache.read(context), WidgetCache.selection(context, id, size), width.toFloat(), height.toFloat(), System.currentTimeMillis() / 1000))
+  manager.updateAppWidget(id, widgetViews(context, id, size, WidgetCache.read(context), WidgetCache.selection(context, id, size), width.toFloat(), height.toFloat(), System.currentTimeMillis() / 1000, WidgetCache.readLiveHr(context)))
 }
 
 /** Host-independent renderer; JVM tests inflate and draw these exact layouts, without a device or launcher. */
-internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: JSONObject?, chosen: List<String>, width: Float, height: Float, now: Long): RemoteViews {
+internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: JSONObject?, chosen: List<String>, width: Float, height: Float, now: Long, liveHr: Pair<Int, Long>? = null): RemoteViews {
   val zone = TimeZone.getTimeZone(snapshot?.optString("timeZone") ?: TimeZone.getDefault().id)
   val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = zone }
   val sameDay = snapshot != null && snapshot.optString("day") == date.format(Date(now * 1000))
@@ -95,13 +95,32 @@ internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: 
   val metrics = mutableMapOf<String, JSONObject>()
   val records = snapshot?.optJSONArray("metrics")
   if (records != null) for (i in 0 until records.length()) records.optJSONObject(i)?.let { metrics[it.optString("key")] = it }
+  val liveActive = liveHr != null && liveHr.first > 0 && liveHr.second <= now + 5 && (now - liveHr.second) <= 120
+  if (liveActive && liveHr != null) {
+    val base = metrics["heart_rate"]
+    val liveObj = if (base != null) JSONObject(base.toString()) else JSONObject().apply {
+      put("key", "heart_rate")
+      put("label", metricLabel(context, "heart_rate"))
+      put("unit", "bpm")
+      put("href", "pulse://health/monitor")
+      put("provisional", false)
+    }
+    liveObj.put("value", liveHr.first)
+    liveObj.put("display", liveHr.first.toString())
+    liveObj.put("observedAt", liveHr.second)
+    liveObj.put("reason", JSONObject.NULL)
+    liveObj.put("liveBle", true)
+    metrics["heart_rate"] = liveObj
+  }
   fun valid(metric: JSONObject?, key: String): Boolean {
+    if (key == "heart_rate" && metric?.optBoolean("liveBle") == true) return metric.optDouble("value", 0.0) > 0
     if (!sameDay || metric == null || metric.isNull("value") || !metric.optDouble("value", Double.NaN).isFinite()) return false
     if (key != "heart_rate") return true
     val at = metric.optDouble("observedAt", Double.NaN)
     return metric.optDouble("value") > 0 && at.isFinite() && at > 0 && at <= now
   }
   fun caption(metric: JSONObject?, key: String, usable: Boolean): String = when {
+    key == "heart_rate" && usable && metric?.optBoolean("liveBle") == true -> "● Live · Bluetooth"
     !sameDay -> "" // The footer explains the empty day once, rather than repeating it in every tile.
     !usable -> metric?.optString("reason")?.takeIf { it != "null" && it.isNotBlank() } ?: label("open", R.string.pulse_widget_open)
     key == "heart_rate" -> metric!!.optDouble("observedAt").toLong().let { at ->
@@ -133,9 +152,13 @@ internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: 
     val metric = metrics["heart_rate"]
     val usable = valid(metric, "heart_rate")
     val title = metric?.optString("label")?.takeIf { it.isNotBlank() } ?: metricLabel(context, "heart_rate")
-    val reading = if (!usable) label("noReading", R.string.pulse_widget_noReading) else {
-      val at = metric!!.optDouble("observedAt").toLong()
-      (if (now - at > 3 * 60 * 60) label("oldReading", R.string.pulse_widget_oldReading) else clock(at)) + " · " + age(at)
+    val reading = when {
+      !usable -> label("noReading", R.string.pulse_widget_noReading)
+      metric?.optBoolean("liveBle") == true -> "● Live · Bluetooth"
+      else -> {
+        val at = metric!!.optDouble("observedAt").toLong()
+        (if (now - at > 3 * 60 * 60) label("oldReading", R.string.pulse_widget_oldReading) else clock(at)) + " · " + age(at)
+      }
     }
     val window = label("heartWindow", R.string.pulse_widget_heartWindow)
     art(R.id.widget_heart_card) { heartRate(metric, usable, title, reading, window, inner, avail * .33f) }

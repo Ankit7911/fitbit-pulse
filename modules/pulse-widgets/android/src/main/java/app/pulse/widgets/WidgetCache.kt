@@ -30,9 +30,26 @@ internal object WidgetCache {
   }
   fun clear(context: Context) = synchronized(lock) {
     // Invalidate publications that began before reset, including a headless JS runtime.
-    val saved = settings(context).edit().putLong("epoch", epoch(context) + 1).commit()
+    val saved = settings(context).edit()
+      .putLong("epoch", epoch(context) + 1)
+      .remove("live_hr_bpm")
+      .remove("live_hr_ts")
+      .commit()
     file(context).delete()
     check(saved)
+  }
+  fun writeLiveHr(context: Context, bpm: Int, ts: Long) = synchronized(lock) {
+    if (bpm <= 0 || ts <= 0L) return
+    settings(context).edit().putInt("live_hr_bpm", bpm).putLong("live_hr_ts", ts).apply()
+  }
+  fun clearLiveHr(context: Context) = synchronized(lock) {
+    settings(context).edit().remove("live_hr_bpm").remove("live_hr_ts").apply()
+  }
+  fun readLiveHr(context: Context): Pair<Int, Long>? = synchronized(lock) {
+    val prefs = settings(context)
+    val bpm = prefs.getInt("live_hr_bpm", 0)
+    val ts = prefs.getLong("live_hr_ts", 0L)
+    if (bpm > 0 && ts > 0L) bpm to ts else null
   }
   fun selection(context: Context, id: Int, size: WidgetSize): List<String> {
     val saved = settings(context).getString("metrics_$id", null)?.split(',').orEmpty().filter { it in METRIC_KEYS && (size != WidgetSize.LARGE || it != "heart_rate") }.distinct()
