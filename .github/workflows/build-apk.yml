@@ -16,7 +16,7 @@ jobs:
   build-android:
     name: Build arm64 APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +34,8 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -45,11 +47,17 @@ jobs:
         env:
           CI: 1
 
+      - name: Increase Gradle memory for R8
+        run: |
+          sed -i 's/org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError/' android/gradle.properties
+          grep org.gradle.jvmargs android/gradle.properties
+
       - name: Build release APK (arm64-v8a)
         working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain
         env:
           NODE_ENV: production
+          GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
 
       - name: Rename APK
         run: |
