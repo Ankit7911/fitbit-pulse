@@ -86,11 +86,18 @@ export async function pickAndImportJournal(ctx: QueryCtx): Promise<ActionResult<
     const picked = await File.pickFileAsync({ mimeTypes: ["application/json", "text/plain", "*/*"] });
     const file = Array.isArray(picked) ? picked[0] : picked;
     if (!file) return { ok: true, data: null };
-    const text = await file.text();
+    let text = "";
+    try {
+      text = await file.text();
+    } catch {
+      // Android content:// URIs from WhatsApp/Files sometimes reject File.text(); fall back to fetch(uri).
+      const resp = await fetch(file.uri);
+      text = await resp.text();
+    }
     return await importJournalJson(ctx, text);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (/cancel/i.test(msg)) return { ok: true, data: null };
-    return { ok: false, error: "Could not read the selected file." };
+    return { ok: false, error: `Could not read file: ${msg.slice(0, 80)}` };
   }
 }

@@ -16,7 +16,7 @@ import { activityHref, dayHref, napHref, stepDay } from "@/lib/url";
 import { getHome } from "@/queries/home";
 import { dashboardKeys, getHomeDashboard, type HomeDashboard } from "@/queries/homeExtras";
 import type { HomeVM, KeyStat, StressLevel } from "@/queries/types";
-import { Wordmark } from "@/ui/brand";
+import { EcgMark } from "@/ui/brand";
 import { ShareButton } from "@/ui/share/ShareButton";
 import { EnergySummary } from "@/screens/health/EnergySummary";
 import { StrainRecoveryChart } from "@/ui/charts/StrainRecoveryChart";
@@ -216,7 +216,7 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
               {/* The wordmark centred, the share icon at the row's right end (the reference app's Home). */}
               <View className="items-center justify-center">
                 <View accessibilityElementsHidden>
-                  <Wordmark height={17} tone="foreground-secondary" />
+                  <EcgMark height={20} tone="foreground-secondary" />
                 </View>
                 {(dials.sleep.value ?? dials.recovery.value ?? dials.strain.value) !== null && (
                   <View className="absolute -right-3" style={{ top: (17 - 44) / 2 }}>
@@ -464,7 +464,7 @@ function StressCard({ vm, href, timeZone }: { vm: HomePageVM; href: string; time
   return (
     <SectionShell variant="card" title={t("stress.title")} info={false} href={href} fill>
       <MonitorLine
-        chip={<Text className={cn("font-numeric text-lg font-bold tabular-nums", tone.text)}>{formatValue("int", s.value.value)}</Text>}
+        chip={<Text className={cn("font-numeric text-lg font-bold tabular-nums", tone.text)}>{Math.max(0, Math.min(3, (s.value.value / 100) * 3)).toFixed(1)}</Text>}
         chipClass={tone.chip}
         top={STRESS_WORD[s.value.level]}
         topClass={tone.text}

@@ -392,7 +392,8 @@ export async function getMonitor(day: string, ctx: QueryCtx, preloaded?: Map<str
     const f = (x: number) => shownValue(v.unit, x, v.signed);
     const value = reading?.value != null ? f(reading.value) : row ? q.pick(row) : null;
     const range = reading?.range ? { low: f(reading.range.low), high: f(reading.range.high) } : null;
-    const status = reading?.status ?? "no_data";
+    const rawStatus = reading?.status ?? "no_data";
+    const status = v.key === "restingHr" && rawStatus === "low" ? "in_range" : rawStatus;
     let chip: Vital["chip"] = null;
     if (range && finite(value)) {
       // Ranges always show one decimal, so a whole-number reading never looks equal to its bound.
