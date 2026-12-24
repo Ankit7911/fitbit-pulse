@@ -132,9 +132,12 @@ internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: 
   }
   if (size == WidgetSize.UNIFIED) {
     val short = height < 120f
+    views.setViewVisibility(R.id.widget_header, if (short) View.GONE else View.VISIBLE)
     views.setViewVisibility(R.id.widget_status, if (short) View.GONE else View.VISIBLE)
+    views.setViewVisibility(R.id.widget_configure_corner, if (short) View.VISIBLE else View.GONE)
+    views.setOnClickPendingIntent(R.id.widget_configure_corner, PendingIntent.getActivity(context, id, configure, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     val bodyW = (width - 20f).coerceAtLeast(100f)
-    val bodyH = (height - if (short) 44f else 62f).coerceAtLeast(44f)
+    val bodyH = (height - if (short) 24f else 60f).coerceAtLeast(48f)
     val selected = chosen.ifEmpty { listOf("sleep", "recovery", "strain", "heart_rate", "steps", "calories") }
     val hrMetric = metrics["heart_rate"]
     val hrUsable = valid(hrMetric, "heart_rate")
@@ -152,7 +155,7 @@ internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: 
       unifiedGrid(prepared, hrMetric, hrUsable, hrStatus, bodyW, bodyH)
     }
     views.setContentDescription(R.id.widget_unified_art, context.getString(R.string.pulse_widget_description))
-    views.setOnClickPendingIntent(R.id.widget_root, openPulse(context, id, "pulse:///"))
+    views.setOnClickPendingIntent(R.id.widget_root, openPulse(context, id, if (short) "pulse://health/monitor" else "pulse:///"))
     return views
   }
   if (size == WidgetSize.COMPACT) {

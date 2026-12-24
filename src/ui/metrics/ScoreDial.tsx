@@ -64,7 +64,7 @@ export type ScoreDialProps = {
 const SIZE = {
   sm: { d: 56, ring: 5, value: 38, tracking: 0 },
   // Home row: an 88 px ring 6 px thick inside the 92 px box, the reference app's size at 390 (spec §11 F2).
-  md: { d: 92, ring: 6, value: 34, tracking: -0.01 },
+  md: { d: 92, ring: 6, value: 39, tracking: -0.01 },
   // v2 hero ring: a 252 px ring 17 px thick at 390, measured on the reference app's recovery and strain screens (spec §11 F11).
   lg: { d: 256, ring: 17, value: 31, tracking: -0.01 },
 } as const;

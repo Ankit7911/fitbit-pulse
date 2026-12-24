@@ -160,55 +160,28 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     c.drawRoundRect(RectF(rect.left + 0.5f, rect.top + 0.5f, rect.right - 0.5f, rect.bottom - 0.5f), radius, radius, rim)
   }
 
-  /** Compact 2x1 horizontal live heart-rate pill: scales smoothly when resized, with a subtle mini sparkline. */
+  /** Compact 2x1 horizontal live heart-rate view: big heart + BPM filling the card cleanly without a nested box. */
   fun compactHeartRate(metric: JSONObject?, valid: Boolean, status: String, width: Float, height: Float): Bitmap = image(width, height) { c ->
     val isLive = valid && metric?.optBoolean("liveBle") == true
     val liveBpm = metric?.optInt("value", 0) ?: 0
     val accent = if (isLive) zoneColor(liveBpm) else red
-    if (isLive) liveCard(c, RectF(0f, 0f, width, height)) else card(c, RectF(0f, 0f, width, height))
-    val pad = min(14f, min(width, height) * .18f)
+    if (isLive) liveCard(c, RectF(0f, 0f, width, height))
+    val pad = min(10f, width * .08f)
     val cy = height / 2f
-    val glyph = min(24f, height * .42f)
+    val glyph = min(28f, height * .46f)
     heart(c, pad, cy - glyph / 2f, glyph)
-    val bpmSize = min(34f, height * .54f).coerceAtLeast(14f)
-    val valueP = paint(if (valid) fg else muted, bpmSize, numeric, -.01f, scaled = false)
-    val unitP = paint(if (isLive) accent else secondary, max(9f, bpmSize * .42f), numericUnit, scaled = false)
+    val bpmSize = min(40f, height * .64f).coerceAtLeast(22f)
+    val valueP = paint(if (valid) fg else muted, bpmSize, numericUnit, -.01f, scaled = false)
+    val unitP = paint(if (isLive) accent else secondary, max(10f, bpmSize * .38f), numericUnit, scaled = false)
     val bounds = Rect().also { valueP.getTextBounds("0", 0, 1, it) }
     val baseline = cy - (bounds.top + bounds.bottom) / 2f
-    val valueLeft = pad + glyph + 7f
+    val valueLeft = pad + glyph + 8f
     val bpmText = if (valid) metric!!.optString("display", "--") else "--"
-    valueUnit(c, bpmText, if (valid) "bpm" else "", valueLeft, baseline, (if (width >= 220f) width * .46f else width * .62f) - valueLeft, valueP, unitP, center = false)
+    valueUnit(c, bpmText, if (valid) "bpm" else "", valueLeft, baseline, width - valueLeft - pad, valueP, unitP, center = false)
 
-    // Subtle mini sparkline only when wide enough (e.g. 3x1 or 4x1) so 2x1 stays large and crisp.
-    if (valid && width >= 220f) {
-      val series = metric?.optJSONArray("trend")
-      val values = (0 until (series?.length() ?: 0)).map { i -> if (series!!.isNull(i)) null else series.optDouble(i, Double.NaN).takeIf { it.isFinite() } }
-      val finite = values.filterNotNull()
-      if (finite.size >= 2) {
-        val sLeft = width * .48f
-        val sRight = width - pad - 44f
-        if (sRight - sLeft > 18f) {
-          val low = finite.min() - 3
-          val high = max(finite.max() + 3, low + 8)
-          val sTop = height * .26f
-          val sBot = height * .74f
-          val path = Path(); var connected = false; var lastX = 0f; var lastY = 0f
-          values.forEachIndexed { i, v ->
-            if (v == null) connected = false else {
-              val x = sLeft + (sRight - sLeft) * i / max(1, values.size - 1)
-              val y = sBot - (sBot - sTop) * ((v - low) / (high - low)).toFloat()
-              if (connected) path.lineTo(x, y) else path.moveTo(x, y)
-              connected = true; lastX = x; lastY = y
-            }
-          }
-          c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; alpha = 190; style = Paint.Style.STROKE; strokeWidth = 1.5f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND })
-          c.drawCircle(lastX, lastY, 2.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
-        }
-      }
-    }
-
-    val labelP = if (isLive) paint(accent, 9.5f, labelFace, 0f) else captionPaint(9.5f)
-    line(c, status, width - pad, cy, width * .34f - pad, labelP, Paint.Align.RIGHT)
+    // Small LIVE / age caption tucked cleanly in the bottom-right corner.
+    val labelP = if (isLive) paint(accent, 9f, labelFace, 0f) else captionPaint(9f)
+    line(c, status, width - pad, height - max(7f, height * .16f), width * .45f, labelP, Paint.Align.RIGHT)
   }
 
   /**
