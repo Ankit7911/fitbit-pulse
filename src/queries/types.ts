@@ -508,10 +508,10 @@ export type JournalVM = {
   history: { day: string; yes: string[] }[];
 };
 
-export type ImpactMetricKey = "recovery" | "hrv" | "sleep";
+export type ImpactMetricKey = "recovery" | "hrv" | "sleep" | "rhr";
 export type JournalInsightsVM = {
   metric: ImpactMetricKey;
-  unit: "%" | "SD";
+  unit: "%" | "SD" | "bpm";
   items: (DriverItem & { avgWith: number | null; avgWithout: number | null })[];
   needsMore: { key: string; label: string; yes: number; no: number }[];
 };

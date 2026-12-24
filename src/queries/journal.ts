@@ -212,37 +212,61 @@ export async function getJournal(day: string, ctx: QueryCtx): Promise<JournalVM>
   };
 }
 
-const METRIC: Record<ImpactMetricKey, ImpactMetric> = { recovery: "recovery", hrv: "hrvZ", sleep: "sleepPerf" };
+const METRIC: Record<Exclude<ImpactMetricKey, "rhr">, ImpactMetric> = { recovery: "recovery", hrv: "hrvZ", sleep: "sleepPerf" };
 
-/** Journal Insights `/journal/insights?m=` (spec §7.12): effects on next-day Recovery, HRV (SD) or sleep. */
+/** Journal Insights `/journal/insights?m=` (spec §7.12): effects on next-day Recovery, HRV (SD), sleep, or RHR (bpm). */
 export async function getJournalInsights(metric: ImpactMetricKey = "recovery", ctx: QueryCtx): Promise<JournalInsightsVM> {
-  const key = METRIC[metric];
-  const unit = metric === "hrv" ? "SD" : "%";
+  const unit = metric === "hrv" ? "SD" : metric === "rhr" ? "bpm" : "%";
   const impact = await latestImpact(ctx);
   if (!impact) return { metric, unit, items: [], needsMore: [] };
   const from = addDays(impact.asOf, -90);
   const [tags, entries, rows] = await Promise.all([tagsOf(ctx), entriesBetween(ctx, from, addDays(impact.asOf, -1)), loadDays(ctx, addDays(from, 1), impact.asOf)]);
   const label = new Map(tags.map((t) => [t.tag, t.label]));
+  const key = metric === "rhr" ? null : METRIC[metric];
   const outcome = (day: string) => {
     const r = rows.get(day);
-    return key === "recovery" ? r?.recovery?.value : key === "hrvZ" ? r?.recovery?.hrvZ : r?.sleep?.performance;
+    return key === null ? r?.recovery?.inputs.rhr : key === "recovery" ? r?.recovery?.value : key === "hrvZ" ? r?.recovery?.hrvZ : r?.sleep?.performance;
   };
   const arms = (tag: string) => {
     const yes: (number | null | undefined)[] = [];
     const no: (number | null | undefined)[] = [];
     for (const e of entries) if (e.tag === tag) (e.value > 0 ? yes : no).push(outcome(addDays(e.day, 1)));
-    return { avgWith: meanSd(yes.filter(finite)).mean, avgWithout: meanSd(no.filter(finite)).mean };
+    const y = yes.filter(finite);
+    const n = no.filter(finite);
+    return { nYes: y.length, nNo: n.length, avgWith: meanSd(y).mean, avgWithout: meanSd(n).mean };
   };
 
   const items: JournalInsightsVM["items"] = [];
   const needsMore: JournalInsightsVM["needsMore"] = [];
   for (const t of impact.impacts) {
-    const e = t.effects[key];
     const name = label.get(t.tag) ?? t.tag;
+    if (metric === "rhr") {
+      const a = arms(t.tag);
+      if (a.nYes < 5 || a.nNo < 5 || a.avgWith == null || a.avgWithout == null) {
+        needsMore.push({ key: t.tag, label: name, yes: a.nYes, no: a.nNo });
+        continue;
+      }
+      const delta = Math.round((a.avgWith - a.avgWithout) * 10) / 10;
+      const effect = delta <= -0.5 ? "positive" : delta >= 0.5 ? "negative" : "none";
+      items.push({
+        key: t.tag,
+        label: name,
+        delta,
+        effect,
+        yes: a.nYes,
+        no: a.nNo,
+        ci: [delta, delta],
+        avgWith: a.avgWith,
+        avgWithout: a.avgWithout,
+      });
+      continue;
+    }
+    const e = t.effects[key!];
     if (e.label === "not_enough_data" || e.delta == null) {
       needsMore.push({ key: t.tag, label: name, yes: e.nYes, no: e.nNo });
       continue;
     }
+    const a = arms(t.tag);
     items.push({
       key: t.tag,
       label: name,
@@ -251,7 +275,8 @@ export async function getJournalInsights(metric: ImpactMetricKey = "recovery", c
       yes: e.nYes,
       no: e.nNo,
       ci: [e.ciLow!, e.ciHigh!],
-      ...arms(t.tag),
+      avgWith: a.avgWith,
+      avgWithout: a.avgWithout,
     });
   }
   items.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.key.localeCompare(b.key));

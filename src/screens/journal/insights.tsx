@@ -15,8 +15,8 @@ import { Text } from "@/ui/Text";
 import { push } from "@/ui/navigate";
 import { BAR_CORNERS } from "@/ui/radius";
 
-const METRIC_KEYS = ["recovery", "hrv", "sleep"] as const;
-/** `{ recovery, hrv, sleep }` as getters of one `journal` key family: the text resolves when it is read. */
+const METRIC_KEYS = ["recovery", "hrv", "sleep", "rhr"] as const;
+/** `{ recovery, hrv, sleep, rhr }` as getters of one `journal` key family: the text resolves when it is read. */
 /** The outcome in a sentence ("next-day Sleep Performance"), as getters: the text resolves when it is read. */
 export const WORD = {} as Record<ImpactMetricKey, string>;
 for (const k of METRIC_KEYS) Object.defineProperty(WORD, k, { get: () => i18n.t(`journal:metricWord.${k}`), enumerable: true });
@@ -26,7 +26,7 @@ export const insightsInfo = () => ({ title: i18n.t("journal:insights.title"), bo
 
 export const parseMetric = (raw: string | string[] | undefined): ImpactMetricKey => {
   const v = Array.isArray(raw) ? raw[0] : raw;
-  return v === "hrv" || v === "sleep" ? v : "recovery";
+  return v === "hrv" || v === "sleep" || v === "rhr" ? v : "recovery";
 };
 
 /**

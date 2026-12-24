@@ -285,12 +285,14 @@
   "metricWord": {
     "recovery": "Recovery",
     "hrv": "HRV",
-    "sleep": "Sleep Performance"
+    "sleep": "Sleep Performance",
+    "rhr": "Resting Heart Rate"
   },
   "metricTitle": {
     "recovery": "Recovery",
     "hrv": "HRV",
-    "sleep": "Sleep"
+    "sleep": "Sleep",
+    "rhr": "RHR"
   },
   "insights": {
     "footer": "Effects are differences in averages, not proof of cause. Change one habit at a time to see what it really does.",
