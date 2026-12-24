@@ -177,10 +177,10 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     val baseline = cy - (bounds.top + bounds.bottom) / 2f
     val valueLeft = pad + glyph + 7f
     val bpmText = if (valid) metric!!.optString("display", "--") else "--"
-    valueUnit(c, bpmText, if (valid) "bpm" else "", valueLeft, baseline, width * .5f - valueLeft, valueP, unitP, center = false)
+    valueUnit(c, bpmText, if (valid) "bpm" else "", valueLeft, baseline, (if (width >= 220f) width * .46f else width * .62f) - valueLeft, valueP, unitP, center = false)
 
-    // Subtle mini sparkline on the right when space allows
-    if (valid && width >= 150f) {
+    // Subtle mini sparkline only when wide enough (e.g. 3x1 or 4x1) so 2x1 stays large and crisp.
+    if (valid && width >= 220f) {
       val series = metric?.optJSONArray("trend")
       val values = (0 until (series?.length() ?: 0)).map { i -> if (series!!.isNull(i)) null else series.optDouble(i, Double.NaN).takeIf { it.isFinite() } }
       val finite = values.filterNotNull()

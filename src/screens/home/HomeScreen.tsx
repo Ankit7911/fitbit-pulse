@@ -380,11 +380,11 @@ function MonitorAlert({ alert, href, day }: { alert: NonNullable<HomeVM["monitor
       live = false;
     };
   }, [day]);
-  if (dismissed) return null;
   const illness = alert.kind === "illness";
   const names = alert.names.length > 1 ? t("alert.namesAnd", { rest: alert.names.slice(0, -1).join(", "), last: alert.names.at(-1) }) : (alert.names[0] ?? t("alert.someVitals"));
   // ring-1 ring-recovery-red/60 (or warning/50): one more shadow on the card's own.
   const shadow = useCardStyle(ring(illness ? c["alert-ring"] : c["warning-ring"], { inset: false }));
+  if (dismissed) return null;
   return (
     <View accessibilityRole="alert" className={`${CARD_CLASS} flex-row gap-x-3 px-4 py-3`} style={shadow}>
       <CardFill />

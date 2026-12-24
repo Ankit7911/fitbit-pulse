@@ -131,8 +131,10 @@ internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: 
     else -> ""
   }
   if (size == WidgetSize.UNIFIED) {
-    val bodyW = (width - 20f).coerceAtLeast(80f)
-    val bodyH = (height - 62f).coerceAtLeast(36f)
+    val short = height < 120f
+    views.setViewVisibility(R.id.widget_status, if (short) View.GONE else View.VISIBLE)
+    val bodyW = (width - 20f).coerceAtLeast(100f)
+    val bodyH = (height - if (short) 44f else 62f).coerceAtLeast(44f)
     val selected = chosen.ifEmpty { listOf("sleep", "recovery", "strain", "heart_rate", "steps", "calories") }
     val hrMetric = metrics["heart_rate"]
     val hrUsable = valid(hrMetric, "heart_rate")
