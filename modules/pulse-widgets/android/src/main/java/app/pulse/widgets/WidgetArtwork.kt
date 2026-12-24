@@ -144,20 +144,42 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
 
   private fun liveCard(c: Canvas, rect: RectF) {
     val radius = 14f
-    val topCol = if (night) 0xFF0E3458.toInt() else 0xFFDBEAFE.toInt()
-    val botCol = if (night) 0xFF0A1624.toInt() else 0xFFF8FAFC.toInt()
-    val strokeCol = if (night) 0xFF3B82F6.toInt() else 0xFF60A5FA.toInt()
+    val topCol = if (night) 0xFF142232.toInt() else 0xFFEFF6FF.toInt()
+    val botCol = if (night) 0xFF10151A.toInt() else 0xFFF8FAFC.toInt()
+    val strokeCol = if (night) 0xFF3B82F6.toInt() else 0xFF93C5FD.toInt()
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, topCol, botCol, Shader.TileMode.CLAMP)
     }
     c.drawRoundRect(rect, radius, radius, fill)
     val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       style = Paint.Style.STROKE
-      strokeWidth = 1.25f
+      strokeWidth = 1f
       color = strokeCol
-      alpha = if (night) 140 else 160
+      alpha = if (night) 65 else 90
     }
-    c.drawRoundRect(RectF(rect.left + 0.6f, rect.top + 0.6f, rect.right - 0.6f, rect.bottom - 0.6f), radius, radius, rim)
+    c.drawRoundRect(RectF(rect.left + 0.5f, rect.top + 0.5f, rect.right - 0.5f, rect.bottom - 0.5f), radius, radius, rim)
+  }
+
+  /** Compact 2x1 horizontal live heart-rate pill: heart glyph, BPM, and subtle Live/status label on one row. */
+  fun compactHeartRate(metric: JSONObject?, valid: Boolean, status: String, width: Float, height: Float): Bitmap = image(width, height) { c ->
+    val isLive = valid && metric?.optBoolean("liveBle") == true
+    val liveBpm = metric?.optInt("value", 0) ?: 0
+    val accent = if (isLive) zoneColor(liveBpm) else red
+    if (isLive) liveCard(c, RectF(0f, 0f, width, height)) else card(c, RectF(0f, 0f, width, height))
+    val pad = min(12f, height * .2f)
+    val cy = height / 2f
+    val glyph = min(22f, height * .42f)
+    heart(c, pad, cy - glyph / 2f, glyph)
+    val bpmSize = min(28f, height * .52f).coerceAtLeast(14f)
+    val valueP = paint(if (valid) fg else muted, bpmSize, numeric, -.01f, scaled = false)
+    val unitP = paint(if (isLive) accent else secondary, max(9f, bpmSize * .42f), numericUnit, scaled = false)
+    val bounds = Rect().also { valueP.getTextBounds("0", 0, 1, it) }
+    val baseline = cy - (bounds.top + bounds.bottom) / 2f
+    val valueLeft = pad + glyph + 7f
+    val bpmText = if (valid) metric!!.optString("display", "--") else "--"
+    valueUnit(c, bpmText, if (valid) "bpm" else "", valueLeft, baseline, width * .58f - valueLeft, valueP, unitP, center = false)
+    val labelP = if (isLive) paint(accent, 9.5f, labelFace, 0f) else captionPaint(9.5f)
+    line(c, status, width - pad, cy, width * .38f - pad, labelP, Paint.Align.RIGHT)
   }
 
   private fun zoneColor(bpm: Int): Int = when {

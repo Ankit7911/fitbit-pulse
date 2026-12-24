@@ -10,6 +10,7 @@
   <string name="pulse_widget_too_many">Choose no more than %1$d metrics.</string>
   <string name="pulse_widget_description">Your last synced Pulse health summary. Tap a metric to open its details.</string>
   <string name="pulse_widget_small">Small · one metric</string>
+  <string name="pulse_widget_compact">Compact · live heart rate (2×1)</string>
   <string name="pulse_widget_medium">Medium · three metrics</string>
   <string name="pulse_widget_large">Large · six metrics + heart rate</string>
   <string name="pulse_widget_demo">Sample data</string>

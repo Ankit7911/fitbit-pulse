@@ -75,10 +75,11 @@ internal object WidgetCache {
 internal val METRIC_KEYS = listOf("sleep", "recovery", "strain", "steps", "calories", "hrv", "rhr", "stress", "heart_rate")
 private val DEFAULT_KEYS = listOf("sleep", "recovery", "strain", "steps", "calories", "hrv")
 internal enum class WidgetSize(val count: Int, val layout: Int) {
-  SMALL(1, R.layout.pulse_widget_small), MEDIUM(3, R.layout.pulse_widget_medium), LARGE(6, R.layout.pulse_widget_large);
+  SMALL(1, R.layout.pulse_widget_small), COMPACT(1, R.layout.pulse_widget_compact), MEDIUM(3, R.layout.pulse_widget_medium), LARGE(6, R.layout.pulse_widget_large);
   companion object {
     fun of(className: String): WidgetSize = when (className) {
       PulseSmallWidgetProvider::class.java.name -> SMALL
+      PulseCompactWidgetProvider::class.java.name -> COMPACT
       PulseMediumWidgetProvider::class.java.name -> MEDIUM
       PulseLargeWidgetProvider::class.java.name -> LARGE
       else -> throw IllegalArgumentException("Unknown Pulse widget provider")

@@ -29,12 +29,13 @@ open class PulseWidgetProvider : AppWidgetProvider() {
   override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) { WidgetCache.restore(context, oldIds, newIds) }
 }
 class PulseSmallWidgetProvider : PulseWidgetProvider()
+class PulseCompactWidgetProvider : PulseWidgetProvider()
 class PulseMediumWidgetProvider : PulseWidgetProvider()
 class PulseLargeWidgetProvider : PulseWidgetProvider()
 
 internal fun updateAllWidgets(context: Context) {
   val manager = AppWidgetManager.getInstance(context)
-  listOf(PulseSmallWidgetProvider::class.java, PulseMediumWidgetProvider::class.java, PulseLargeWidgetProvider::class.java).forEach { provider ->
+  listOf(PulseSmallWidgetProvider::class.java, PulseCompactWidgetProvider::class.java, PulseMediumWidgetProvider::class.java, PulseLargeWidgetProvider::class.java).forEach { provider ->
     manager.getAppWidgetIds(ComponentName(context, provider)).forEach { renderWidget(context, manager, it) }
   }
 }
@@ -128,6 +129,19 @@ internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: 
       else label("reading", R.string.pulse_widget_reading) + " " + clock(at)
     }
     else -> ""
+  }
+  if (size == WidgetSize.COMPACT) {
+    val metric = metrics["heart_rate"]
+    val usable = valid(metric, "heart_rate")
+    val liveStatus = when {
+      !usable -> "--"
+      metric?.optBoolean("liveBle") == true -> "● LIVE"
+      else -> metric!!.optDouble("observedAt").toLong().let { at -> age(at) }
+    }
+    art(R.id.widget_compact_art) { compactHeartRate(metric, usable, liveStatus, (width - 8).coerceAtLeast(100f), (height - 8).coerceAtLeast(36f)) }
+    views.setContentDescription(R.id.widget_compact_art, "Heart rate, " + (if (usable) metric!!.optString("display") + " bpm, " else "--, ") + liveStatus)
+    views.setOnClickPendingIntent(R.id.widget_root, openPulse(context, id, "pulse://health/monitor"))
+    return views
   }
   val shown = chosen.take(size.count)
   for (index in 0 until size.count) {
