@@ -19,6 +19,7 @@ import { getRecovery } from "@/queries/recovery";
 import { getReport } from "@/queries/reports";
 import { getSleep } from "@/queries/sleep";
 import { getStrain } from "@/queries/strain";
+import { roundLogStrain } from "@/lib/strainScale";
 import { TREND_METRICS, trendMetric, type TrendMetricKey } from "@/queries/trends";
 import { defaultTexts, type Texts } from "./texts";
 
@@ -122,7 +123,10 @@ export async function dayDigest(ctx: QueryCtx, day: string) {
       stages: sleep.stages?.value?.rows.map((r) => ({ stage: r.label, minutes: Math.round(r.minutes), pct: Math.round(r.pct) })) ?? null,
     },
     strain: {
-      ...num(strain.strain),
+      ...num({
+        ...strain.strain,
+        value: strain.strain.value === null ? null : roundLogStrain(strain.strain.value),
+      }, 1),
       scale: i18n.t("coachTools:strainScale"),
       soFar: strain.soFar,
       target: strain.target.value ? [round(strain.target.value.low), round(strain.target.value.high)] : null,
