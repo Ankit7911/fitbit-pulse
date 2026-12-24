@@ -82,22 +82,33 @@ export async function importJournalJson(ctx: QueryCtx, raw: string): Promise<Act
 /** Opens the Android file picker for a Pulse journal JSON export and imports it. */
 export async function pickAndImportJournal(ctx: QueryCtx): Promise<ActionResult<number | null>> {
   try {
-    const { File } = await import("expo-file-system");
+    const { File, Paths } = await import("expo-file-system");
     const picked = await File.pickFileAsync({ mimeTypes: ["application/json", "text/plain", "*/*"] });
-    const file = Array.isArray(picked) ? picked[0] : picked;
+    if ("canceled" in picked && picked.canceled) return { ok: true, data: null };
+    const rawFile = "result" in picked ? picked.result : picked;
+    const file = Array.isArray(rawFile) ? rawFile[0] : rawFile;
     if (!file) return { ok: true, data: null };
+
     let text = "";
     try {
       text = await file.text();
     } catch {
-      // Android content:// URIs from WhatsApp/Files sometimes reject File.text(); fall back to fetch(uri).
-      const resp = await fetch(file.uri);
-      text = await resp.text();
+      try {
+        const dest = new File(Paths.cache, "journal-import-tmp.json");
+        await file.copy(dest, { overwrite: true });
+        text = await dest.text();
+        try {
+          dest.delete();
+        } catch {}
+      } catch {
+        const legacy = await import("expo-file-system/legacy");
+        text = await legacy.readAsStringAsync(file.uri);
+      }
     }
     return await importJournalJson(ctx, text);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (/cancel/i.test(msg)) return { ok: true, data: null };
-    return { ok: false, error: `Could not read file: ${msg.slice(0, 80)}` };
+    return { ok: false, error: `Could not read file: ${msg.slice(0, 120)}` };
   }
 }
