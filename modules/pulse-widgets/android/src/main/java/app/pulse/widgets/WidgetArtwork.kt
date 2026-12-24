@@ -211,6 +211,83 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     line(c, status, width - pad, cy, width * .34f - pad, labelP, Paint.Align.RIGHT)
   }
 
+  /**
+   * Single continuous unified widget grid: scales smoothly from a 2x1 pill up to a full dashboard card
+   * while matching the app's exact rings, cards, subtle blue live HR gradient, and mini sparklines.
+   */
+  fun unifiedGrid(
+    items: List<Triple<String, JSONObject?, Pair<String, String>>>,
+    hrMetric: JSONObject?,
+    hrUsable: Boolean,
+    hrStatus: String,
+    width: Float,
+    height: Float,
+  ): Bitmap = image(width, height) { c ->
+    val gap = 6f
+    // Very short widget (e.g. 2x1 or 4x1): render the compact live HR pill smoothly across the full width.
+    if (height < 90f) {
+      val bmp = compactHeartRate(hrMetric, hrUsable, hrStatus, width, height)
+      c.drawBitmap(bmp, null, RectF(0f, 0f, width, height), null)
+      return@image
+    }
+    val chosen = items.ifEmpty { return@image }
+    val showHrBanner = height >= 190f && width >= 220f && hrMetric != null
+    val contentItems = if (showHrBanner) chosen.filter { it.first != "heart_rate" } else chosen
+    val topCount = min(3, contentItems.size)
+    val topRow = contentItems.take(topCount)
+    val bottomRow = contentItems.drop(topCount).take(3)
+
+    val rows = (if (topRow.isNotEmpty()) 1 else 0) + (if (showHrBanner) 1 else 0) + (if (bottomRow.isNotEmpty()) 1 else 0)
+    if (rows == 0) return@image
+    val availH = height - gap * (rows - 1)
+    var y = 0f
+
+    if (topRow.isNotEmpty()) {
+      val rowH = when {
+        showHrBanner && bottomRow.isNotEmpty() -> availH * .42f
+        showHrBanner -> availH * .54f
+        bottomRow.isNotEmpty() -> availH * .56f
+        else -> availH
+      }
+      val cellW = (width - gap * (topRow.size - 1)) / topRow.size
+      topRow.forEachIndexed { i, (key, m, meta) ->
+        val (title, cap) = meta
+        val valid = m != null && !m.isNull("value") && m.optDouble("value", Double.NaN).isFinite()
+        val valStr = if (valid) m!!.optString("display", "--") else "--"
+        val unitStr = if (valid) m?.optString("unit").orEmpty() else ""
+        c.save()
+        c.translate(i * (cellW + gap), y)
+        if (key in RINGS) ring(c, m, valStr, unitStr, title, valid, cap, cellW, rowH)
+        else statCard(c, RectF(0f, 0f, cellW, rowH), key, valStr, unitStr, title, cap, key == "heart_rate" && valid && m?.optBoolean("liveBle") == true, m?.optInt("value", 0) ?: 0)
+        c.restore()
+      }
+      y += rowH + gap
+    }
+
+    if (showHrBanner) {
+      val hrH = if (bottomRow.isNotEmpty()) availH * .32f else availH * .46f
+      val bmp = heartRate(hrMetric, hrUsable, "Heart rate", hrStatus, "30 min", width, hrH)
+      c.drawBitmap(bmp, null, RectF(0f, y, width, y + hrH), null)
+      y += hrH + gap
+    }
+
+    if (bottomRow.isNotEmpty()) {
+      val rowH = max(44f, height - y)
+      val cellW = (width - gap * (bottomRow.size - 1)) / bottomRow.size
+      bottomRow.forEachIndexed { i, (key, m, meta) ->
+        val (title, cap) = meta
+        val valid = m != null && !m.isNull("value") && m.optDouble("value", Double.NaN).isFinite()
+        val valStr = if (valid) m!!.optString("display", "--") else "--"
+        val unitStr = if (valid) m?.optString("unit").orEmpty() else ""
+        c.save()
+        c.translate(i * (cellW + gap), y)
+        if (key in RINGS) ring(c, m, valStr, unitStr, title, valid, cap, cellW, rowH)
+        else statCard(c, RectF(0f, 0f, cellW, rowH), key, valStr, unitStr, title, cap, key == "heart_rate" && valid && m?.optBoolean("liveBle") == true, m?.optInt("value", 0) ?: 0)
+        c.restore()
+      }
+    }
+  }
+
   private fun zoneColor(bpm: Int): Int = when {
     bpm >= 155 -> 0xFFF20024.toInt() // Peak
     bpm >= 125 -> 0xFFFFA722.toInt() // Cardio

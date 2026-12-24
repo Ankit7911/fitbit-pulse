@@ -13,7 +13,7 @@ class PulseWidgetsModule : Module() {
     Function("hasWidgets") {
       val ctx = context()
       val manager = AppWidgetManager.getInstance(ctx)
-      listOf(PulseSmallWidgetProvider::class.java, PulseCompactWidgetProvider::class.java, PulseMediumWidgetProvider::class.java, PulseLargeWidgetProvider::class.java).any { manager.getAppWidgetIds(ComponentName(ctx, it)).isNotEmpty() }
+      listOf(PulseWidgetProvider::class.java, PulseSmallWidgetProvider::class.java, PulseCompactWidgetProvider::class.java, PulseMediumWidgetProvider::class.java, PulseLargeWidgetProvider::class.java).any { manager.getAppWidgetIds(ComponentName(ctx, it)).isNotEmpty() }
     }
     AsyncFunction("epoch") { WidgetCache.epoch(context()) }
     AsyncFunction("publish") { snapshot: String, epoch: Double ->

@@ -7,16 +7,16 @@ function addWidgetDeclarations(manifest) {
   const app = manifest.manifest?.application?.[0];
   if (!app) throw new Error("[withWidgets] Android application is missing");
   app.receiver ??= [];
-  for (const size of PROVIDERS) {
-    const name = `${BASE}.Pulse${size}WidgetProvider`;
-    const entry = {
-      $: { "android:name": name, "android:exported": "false", "android:label": `@string/pulse_widget_${size.toLowerCase()}` },
-      "intent-filter": [{ action: [{ $: { "android:name": "android.appwidget.action.APPWIDGET_UPDATE" } }] }],
-      "meta-data": [{ $: { "android:name": "android.appwidget.provider", "android:resource": `@xml/pulse_widget_${size.toLowerCase()}_info` } }],
-    };
-    const index = app.receiver.findIndex((r) => r.$["android:name"] === name);
-    if (index < 0) app.receiver.push(entry); else app.receiver[index] = entry;
-  }
+  const providerName = `${BASE}.PulseWidgetProvider`;
+  const providerEntry = {
+    $: { "android:name": providerName, "android:exported": "false", "android:label": "@string/pulse_widget_unified" },
+    "intent-filter": [{ action: [{ $: { "android:name": "android.appwidget.action.APPWIDGET_UPDATE" } }] }],
+    "meta-data": [{ $: { "android:name": "android.appwidget.provider", "android:resource": "@xml/pulse_widget_unified_info" } }],
+  };
+  // Remove legacy separate size providers so only 1 unified widget appears in the Android picker.
+  app.receiver = app.receiver.filter((r) => !PROVIDERS.some((size) => r.$["android:name"] === `${BASE}.Pulse${size}WidgetProvider`));
+  const pIdx = app.receiver.findIndex((r) => r.$["android:name"] === providerName);
+  if (pIdx < 0) app.receiver.push(providerEntry); else app.receiver[pIdx] = providerEntry;
   app.activity ??= [];
   const name = `${BASE}.WidgetConfigureActivity`;
   const entry = {

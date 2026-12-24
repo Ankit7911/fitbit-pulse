@@ -35,7 +35,7 @@ class PulseLargeWidgetProvider : PulseWidgetProvider()
 
 internal fun updateAllWidgets(context: Context) {
   val manager = AppWidgetManager.getInstance(context)
-  listOf(PulseSmallWidgetProvider::class.java, PulseCompactWidgetProvider::class.java, PulseMediumWidgetProvider::class.java, PulseLargeWidgetProvider::class.java).forEach { provider ->
+  listOf(PulseWidgetProvider::class.java, PulseSmallWidgetProvider::class.java, PulseCompactWidgetProvider::class.java, PulseMediumWidgetProvider::class.java, PulseLargeWidgetProvider::class.java).forEach { provider ->
     manager.getAppWidgetIds(ComponentName(context, provider)).forEach { renderWidget(context, manager, it) }
   }
 }
@@ -129,6 +129,29 @@ internal fun widgetViews(context: Context, id: Int, size: WidgetSize, snapshot: 
       else label("reading", R.string.pulse_widget_reading) + " " + clock(at)
     }
     else -> ""
+  }
+  if (size == WidgetSize.UNIFIED) {
+    val bodyW = (width - 20f).coerceAtLeast(80f)
+    val bodyH = (height - 62f).coerceAtLeast(36f)
+    val selected = chosen.ifEmpty { listOf("sleep", "recovery", "strain", "heart_rate", "steps", "calories") }
+    val hrMetric = metrics["heart_rate"]
+    val hrUsable = valid(hrMetric, "heart_rate")
+    val hrStatus = when {
+      !hrUsable -> label("noReading", R.string.pulse_widget_noReading)
+      hrMetric?.optBoolean("liveBle") == true -> "● LIVE"
+      else -> hrMetric!!.optDouble("observedAt").toLong().let { at -> age(at) }
+    }
+    val prepared = selected.map { k ->
+      val m = metrics[k]
+      val u = valid(m, k)
+      Triple(k, m, Pair(metricLabel(context, k), caption(m, k, u)))
+    }
+    art(R.id.widget_unified_art) {
+      unifiedGrid(prepared, hrMetric, hrUsable, hrStatus, bodyW, bodyH)
+    }
+    views.setContentDescription(R.id.widget_unified_art, context.getString(R.string.pulse_widget_description))
+    views.setOnClickPendingIntent(R.id.widget_root, openPulse(context, id, "pulse:///"))
+    return views
   }
   if (size == WidgetSize.COMPACT) {
     val metric = metrics["heart_rate"]
