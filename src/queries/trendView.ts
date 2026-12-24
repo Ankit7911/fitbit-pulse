@@ -222,9 +222,9 @@ export const TREND_VIEW = {
     pick: (r) => { const v = dayStrainOf(r.s1); return v == null ? null : roundLogStrain(v); }, partialToday: true, domain: [0, 21],
     get bands() { return { title: i18n.t("trends:bandsTitle.strain"), round: 1, list: [
       { key: "all_out", label: i18n.t("trends:bandLabel.allOut"), min: 16.8, detail: ">16.7" },
-      { key: "strenuous", label: i18n.t("trends:bandLabel.strenuous"), min: 14.9, detail: "14.9–16.7" },
-      { key: "moderate", label: i18n.t("trends:bandLabel.moderate"), min: 12.1, detail: "12.1–14.8" },
-      { key: "light", label: i18n.t("trends:bandLabel.light"), min: -Infinity, detail: "≤12.0" },
+      { key: "strenuous", label: i18n.t("trends:bandLabel.strenuous"), min: 12.8, detail: "12.8–16.7" },
+      { key: "moderate", label: i18n.t("trends:bandLabel.moderate"), min: 8.6, detail: "8.6–12.7" },
+      { key: "light", label: i18n.t("trends:bandLabel.light"), min: -Infinity, detail: "≤8.5" },
     ] }; },
     get about() { return { body: [
       i18n.t("trends:aboutBody.strain1"),

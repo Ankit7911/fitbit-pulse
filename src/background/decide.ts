@@ -94,8 +94,8 @@ export const recoveryBody = (value: number, briefing?: { sleepPct?: number | nul
     parts.push(`Sleep ${Math.round(briefing.sleepPct)}%`);
   }
   if (briefing.targetLow != null && briefing.targetHigh != null) {
-    const toLog = (p: number) => Math.max(0, Math.min(21, (21 * Math.log1p(8 * (p / 100))) / Math.log1p(8 * 1.4))).toFixed(1);
-    parts.push(`Target ${toLog(briefing.targetLow)}–${toLog(briefing.targetHigh)}`);
+    const to21 = (p: number) => Math.max(0, Math.min(21, (p * 21) / 100)).toFixed(1);
+    parts.push(`Target ${to21(briefing.targetLow)}–${to21(briefing.targetHigh)}`);
   }
   return parts.join(" · ");
 };
