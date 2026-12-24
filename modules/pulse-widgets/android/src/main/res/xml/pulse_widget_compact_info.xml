@@ -3,4 +3,4 @@
   android:minWidth="110dp" android:minHeight="40dp" android:minResizeWidth="110dp" android:minResizeHeight="40dp"
   android:targetCellWidth="2" android:targetCellHeight="1" android:updatePeriodMillis="1800000"
   android:initialLayout="@layout/pulse_widget_compact" android:previewLayout="@layout/pulse_widget_compact"
-  android:description="@string/pulse_widget_compact" android:resizeMode="horizontal" android:widgetCategory="home_screen" />
+  android:description="@string/pulse_widget_compact" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" />

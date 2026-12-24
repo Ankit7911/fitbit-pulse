@@ -70,8 +70,20 @@ export async function notifyAfterRun(store: Store, timeZone: string, now = Math.
       settings.weeklyReport ? store.getReports() : Promise.resolve([]),
     ]);
     const row = rows.find((r) => r.day === today) ?? null;
+    const st = row?.strain_target && "low" in row.strain_target ? row.strain_target : null;
     const due = [
-      ...decide({ now, timeZone, source, settings, recoveryToday: row?.recovery?.value ?? null, lastSyncTs: sync.lastSyncTs, markers }),
+      ...decide({
+        now,
+        timeZone,
+        source,
+        settings,
+        recoveryToday: row?.recovery?.value ?? null,
+        sleepToday: row?.sleep?.performance ?? null,
+        targetLow: st?.low ?? null,
+        targetHigh: st?.high ?? null,
+        lastSyncTs: sync.lastSyncTs,
+        markers,
+      }),
       ...decideSmart({
         now,
         timeZone,

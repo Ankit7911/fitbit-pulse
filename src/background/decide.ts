@@ -50,6 +50,10 @@ export type DecideInput = {
   settings: { recoveryReady: boolean; cantSync: boolean };
   /** Today's stored Recovery value; null while the night hasn't been scored. */
   recoveryToday: number | null;
+  /** Optional morning briefing details (sleep performance % and strain target range). */
+  sleepToday?: number | null;
+  targetLow?: number | null;
+  targetHigh?: number | null;
   /** Unix seconds of the last successful sync; null when there has been none. */
   lastSyncTs: number | null;
   markers: Markers;
@@ -122,7 +126,11 @@ export function decide(input: DecideInput): Alert[] {
   const day = localDay(input.now, input.timeZone);
   const rec = input.recoveryToday;
   if (input.settings.recoveryReady && rec != null && Number.isFinite(rec) && !sentFor(input.markers.recoveryDay, day)) {
-    out.push({ kind: "recovery", title: i18n.t("notifications:recovery.title"), body: recoveryBody(rec), url: DEEP_LINK.recovery, day, mark: { recoveryDay: day } });
+    const hasBriefing = input.sleepToday != null || (input.targetLow != null && input.targetHigh != null);
+    const body = hasBriefing
+      ? recoveryBody(rec, { sleepPct: input.sleepToday, targetLow: input.targetLow, targetHigh: input.targetHigh })
+      : recoveryBody(rec);
+    out.push({ kind: "recovery", title: i18n.t("notifications:recovery.title"), body, url: DEEP_LINK.recovery, day, mark: { recoveryDay: day } });
   }
   const last = input.lastSyncTs;
   if (input.settings.cantSync && last != null && input.now - last >= CANT_SYNC_AFTER_S && !sentFor(input.markers.cantSyncDay, day)) {
