@@ -221,7 +221,7 @@ export function ScoreDial(props: ScoreDialProps) {
       <View pointerEvents="none" className="absolute items-center justify-center" style={{ left: holeInset, right: holeInset, top: holeInset, bottom: holeInset }}>
         {lg && (!empty || loading) && !gauge && (
           <View style={{ marginBottom: 10 * cqi }}>
-            <EcgMark height={Math.max(16, 8 * cqi)} tone="foreground-secondary" />
+            <EcgMark height={Math.max(13, 6.4 * cqi)} tone="foreground-secondary" />
           </View>
         )}
         {loading ? (

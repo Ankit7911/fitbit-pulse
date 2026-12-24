@@ -216,7 +216,7 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
               {/* The wordmark centred, the share icon at the row's right end (the reference app's Home). */}
               <View className="items-center justify-center">
                 <View accessibilityElementsHidden>
-                  <EcgMark height={20} tone="foreground-secondary" />
+                  <EcgMark height={15} tone="foreground-secondary" />
                 </View>
                 {(dials.sleep.value ?? dials.recovery.value ?? dials.strain.value) !== null && (
                   <View className="absolute -right-3" style={{ top: (17 - 44) / 2 }}>

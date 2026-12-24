@@ -70,17 +70,17 @@ export function Wordmark({ height = 16, weight = "bold", tone = "foreground" }: 
   );
 }
 
-/** Minimal ECG heartbeat pulse mark used inside large hero dials (matches the custom app icon). */
-export function EcgMark({ height = 18, tone = "foreground-secondary" }: { height?: number; tone?: TokenName }) {
+/** Minimal, bold single-beat pulse logo mark (used in Home header and inside large hero dials). */
+export function EcgMark({ height = 14, tone = "foreground-secondary" }: { height?: number; tone?: TokenName }) {
   const { c } = useTheme();
-  const width = (height * 48) / 22;
+  const width = (height * 36) / 22;
   return (
-    <Svg viewBox="0 0 48 22" width={width} height={height} accessibilityLabel="Fitbit">
+    <Svg viewBox="0 0 36 22" width={width} height={height} accessibilityLabel="Fitbit">
       <Path
-        d="M2 12 H11 L15 7 L19 15 L23.5 2.5 L28 19.5 L31.5 12 H36 L39 9 L42 12 H46"
+        d="M3 12 H11.5 L15.5 4.5 L20.5 17.5 L24.5 12 H33"
         fill="none"
         stroke={c[tone]}
-        strokeWidth={2.6}
+        strokeWidth={3.2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
