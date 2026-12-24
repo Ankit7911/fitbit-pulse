@@ -6,7 +6,7 @@ import { dayLabel } from "@/lib/format";
 import { parseDay } from "@/lib/url";
 import { Glass } from "../Glass";
 import { haptic } from "../haptics";
-import { Mark } from "../brand";
+import { EcgMark } from "../brand";
 import { useTheme } from "../theme";
 import { FAB_SIZE, TAB_ROOTS, useTabBarBottom } from "./layout";
 import { useShellCalendar } from "./ShellStatus";
@@ -29,7 +29,7 @@ function Monogram() {
         </Defs>
         <Circle cx={15} cy={15} r={14.25} fill={c["action-face"]} stroke="url(#rim)" strokeWidth={1.5} />
       </Svg>
-      <Mark size={16} />
+      <EcgMark height={11} tone="foreground" />
     </View>
   );
 }

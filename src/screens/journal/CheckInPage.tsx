@@ -29,6 +29,19 @@ import { DismissDialog, dismissIsQuiet } from "./DismissDialog";
 import { Slider } from "./Slider";
 import { goBack, push } from "@/ui/navigate";
 import { Press } from "@/ui/Press";
+import {
+  MOOD_CHIPS,
+  MOOD_LABELS,
+  SCALE_LABELS,
+  getMoodForDay,
+  getScaleEntries,
+  getScaleTags,
+  getSmartPrefills,
+  recordYesNoHistory,
+  saveDayScaleEntries,
+  saveMoodForDay,
+  toggleScaleTag,
+} from "@/lib/journalExtras";
 
 /** A behaviour with the question the check-in asks and its section, from the catalogue (src/lib/behaviors.ts). */
 type Tag = JournalTag & { question: string; section: JournalSection };
@@ -92,6 +105,11 @@ export function CheckInPage() {
   const [label, setLabel] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [scaleTags, setScaleTags] = useState<string[]>([]);
+  const [scaleValues, setScaleValues] = useState<Record<string, number>>({});
+  const [moodLevel, setMoodLevel] = useState<number | null>(null);
+  const [moodTags, setMoodTags] = useState<string[]>([]);
+  const [extrasDirty, setExtrasDirty] = useState(false);
   const input = useRef<TextInput>(null);
   const allow = useRef(false);
   const picked = useRef(false);
@@ -103,18 +121,37 @@ export function CheckInPage() {
   const savedDetails: Record<string, number> = {};
   const visibleTags = new Set(tags.map((t) => t.tag));
   const changes = changedEntries(values, details, saved, savedDetails).filter((a) => visibleTags.has(a.tag));
-  const dirty = !!loaded && (changes.length > 0 || note.trim() !== "");
+  const dirty = !!loaded && (changes.length > 0 || note.trim() !== "" || extrasDirty);
 
   useEffect(() => {
     let live = true;
-    Promise.resolve()
-      .then(() => loadCheckIn(queryCtx(), request.day))
-      .then((r) => {
+    Promise.all([
+      loadCheckIn(queryCtx(), request.day),
+      getScaleTags(),
+      getScaleEntries(),
+      getMoodForDay(request.day),
+      getSmartPrefills(request.day),
+    ])
+      .then(([r, sTags, sAll, mood, prefills]) => {
         if (!live) return;
         if (!r.ok) return setLoadError(true);
         setData({ day: request.day, ...r.data, tags: r.data.tags.map(withQuestion) });
+        setScaleTags(sTags);
         if (request.keep) return;
-        setValues({ ...r.data.checkIn.entries });
+        const mergedValues: Values = { ...r.data.checkIn.entries };
+        for (const [k, v] of Object.entries(prefills.yesNo)) {
+          if (mergedValues[k] === undefined) mergedValues[k] = v;
+        }
+        setValues(mergedValues);
+        const dayScale = sAll[request.day] ?? {};
+        const mergedScale: Record<string, number> = { ...dayScale };
+        for (const [k, v] of Object.entries(prefills.scale)) {
+          if (mergedScale[k] === undefined) mergedScale[k] = v;
+        }
+        setScaleValues(mergedScale);
+        setMoodLevel(mood?.level ?? null);
+        setMoodTags(mood?.tags ?? []);
+        setExtrasDirty(false);
         setDetails({});
         setNote("");
       })
@@ -194,12 +231,23 @@ export function CheckInPage() {
     if (!loaded) return;
     setSaving(true);
     setSaveError(false);
-    const r = await saveCheckIn(actionCtx(), loaded.day, changes).catch(() => ({ ok: false as const }));
-    setSaving(false);
+    const r = changes.length > 0 ? await saveCheckIn(actionCtx(), loaded.day, changes).catch(() => ({ ok: false as const })) : { ok: true as const };
     if (!r.ok) {
+      setSaving(false);
       haptic.error();
       return setSaveError(true);
     }
+    const ynMap: Record<string, number> = {};
+    for (const [k, v] of Object.entries(values)) {
+      if (v === 0 || v === 1) ynMap[k] = v;
+    }
+    await Promise.all([
+      recordYesNoHistory(loaded.day, ynMap),
+      Object.keys(scaleValues).length > 0 ? saveDayScaleEntries(loaded.day, scaleValues) : Promise.resolve(),
+      moodLevel !== null ? saveMoodForDay(loaded.day, { level: moodLevel, tags: moodTags }) : Promise.resolve(),
+    ]).catch(() => undefined);
+    setSaving(false);
+    setExtrasDirty(false);
     // The check-in feeds stage 2 (journal impact, Insights, the Monitor's context): rescore, as halo does.
     dataChanged();
     void refresh();
@@ -300,6 +348,61 @@ export function CheckInPage() {
               <Spinner />
             </View>
           ))}
+        {loaded && (
+          <View className="mt-6 rounded-2xl bg-foreground/[0.07] p-4">
+            <TaskSection>Mood</TaskSection>
+            <View className="mt-3 flex-row gap-1.5">
+              {MOOD_LABELS.map((mLabel, idx) => {
+                const on = moodLevel === idx;
+                return (
+                  <Press
+                    key={mLabel}
+                    activeScale={0.96}
+                    accessibilityRole="radio"
+                    accessibilityLabel={mLabel}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      haptic.select();
+                      setMoodLevel(on ? null : idx);
+                      setExtrasDirty(true);
+                    }}
+                    className="flex-1 items-center justify-center rounded-lg py-2"
+                    style={{ backgroundColor: on ? c["answer-yes"] : c["fill-pressed"] }}
+                  >
+                    <Text className="text-[11px] font-semibold" style={{ color: on ? c["on-color"] : c.foreground }}>
+                      {mLabel}
+                    </Text>
+                  </Press>
+                );
+              })}
+            </View>
+            <View className="mt-3 flex-row flex-wrap gap-1.5">
+              {MOOD_CHIPS.map((chip) => {
+                const on = moodTags.includes(chip);
+                return (
+                  <Press
+                    key={chip}
+                    activeScale={0.96}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={chip}
+                    accessibilityState={{ checked: on }}
+                    onPress={() => {
+                      haptic.select();
+                      setMoodTags((prev) => (on ? prev.filter((x) => x !== chip) : [...prev, chip]));
+                      setExtrasDirty(true);
+                    }}
+                    className="rounded-full px-3 py-1.5"
+                    style={{ backgroundColor: on ? c.foreground : c["fill-pressed"] }}
+                  >
+                    <Text className="text-xs font-medium" style={{ color: on ? c.background : c.foreground }}>
+                      {chip}
+                    </Text>
+                  </Press>
+                );
+              })}
+            </View>
+          </View>
+        )}
         {loaded &&
           JOURNAL_SECTIONS.map((g) => {
             const items = tags.filter((t) => t.section === g.key);
@@ -312,15 +415,62 @@ export function CheckInPage() {
                     const v = values[t.tag];
                     const f = behavior(t.tag)?.followUp;
                     const d = details[t.tag];
+                    const isScale = scaleTags.includes(t.tag);
+                    const sv = scaleValues[t.tag];
                     return (
                       <View key={t.tag} className="rounded-2xl bg-foreground/[0.07] px-4">
-                        <View className="min-h-18 flex-row items-center gap-3 py-3">
+                        <View className="min-h-18 flex-row items-center gap-2 py-3">
                           <Text className="min-w-0 flex-1 text-[17px] leading-6">{t.question}</Text>
-                          <View accessibilityRole="radiogroup" accessibilityLabel={t.question} className="flex-row gap-2">
-                            <Answer kind="no" label={tr("checkIn.no")} on={v === 0} onPress={() => answer(t.tag, v === 0 ? undefined : 0)} />
-                            <Answer kind="yes" label={tr("checkIn.yes")} on={v !== undefined && v > 0} onPress={() => answer(t.tag, v !== undefined && v > 0 ? undefined : 1)} />
-                          </View>
+                          <Press
+                            activeScale={0.95}
+                            accessibilityRole="button"
+                            accessibilityLabel={isScale ? "Switch to Yes/No" : "Switch to 1-5 scale"}
+                            onPress={() => {
+                              haptic.select();
+                              void toggleScaleTag(t.tag).then((next) => setScaleTags(next));
+                            }}
+                            className="rounded-md px-2 py-1"
+                            style={{ backgroundColor: isScale ? c["answer-yes"] : c["fill-pressed"] }}
+                          >
+                            <Text className="text-[11px] font-semibold" style={{ color: isScale ? c["on-color"] : c["muted-foreground"] }}>
+                              {isScale ? "1–5" : "Y/N"}
+                            </Text>
+                          </Press>
+                          {!isScale && (
+                            <View accessibilityRole="radiogroup" accessibilityLabel={t.question} className="flex-row gap-2">
+                              <Answer kind="no" label={tr("checkIn.no")} on={v === 0} onPress={() => answer(t.tag, v === 0 ? undefined : 0)} />
+                              <Answer kind="yes" label={tr("checkIn.yes")} on={v !== undefined && v > 0} onPress={() => answer(t.tag, v !== undefined && v > 0 ? undefined : 1)} />
+                            </View>
+                          )}
                         </View>
+                        {isScale && (
+                          <View className="flex-row gap-1 pb-3">
+                            {SCALE_LABELS.map((sLabel, idx) => {
+                              const on = sv === idx;
+                              return (
+                                <Press
+                                  key={sLabel}
+                                  activeScale={0.96}
+                                  accessibilityRole="radio"
+                                  accessibilityLabel={`${t.label} ${sLabel}`}
+                                  accessibilityState={{ selected: on }}
+                                  onPress={() => {
+                                    haptic.select();
+                                    setScaleValues((prev) => ({ ...prev, [t.tag]: idx }));
+                                    answer(t.tag, idx >= 2 ? 1 : 0);
+                                    setExtrasDirty(true);
+                                  }}
+                                  className="flex-1 items-center justify-center rounded-lg py-2"
+                                  style={{ backgroundColor: on ? c["answer-yes"] : c["fill-pressed"] }}
+                                >
+                                  <Text className="text-[10px] font-semibold" numberOfLines={1} style={{ color: on ? c["on-color"] : c.foreground }}>
+                                    {sLabel}
+                                  </Text>
+                                </Press>
+                              );
+                            })}
+                          </View>
+                        )}
                         {/* journal-12: a "yes" opens its follow-up; "--" until the slider moves. */}
                         {DETAILS && f && v !== undefined && v > 0 && (
                           <View className="border-t border-border pb-1 pt-3">
