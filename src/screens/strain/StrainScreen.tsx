@@ -125,8 +125,9 @@ export function StrainScreen() {
 function TargetRow({ vm }: { vm: StrainVM }) {
   const { t: tr } = useTranslation("strain")
   const t = vm.target
-  const low = t.value ? formatValue("int", t.value.low) : ""
-  const high = t.value ? formatValue("pct", t.value.high) : ""
+  const fmt = (x: number) => Math.max(0, Math.min(21, (x / 100) * 21)).toFixed(1)
+  const low = t.value ? fmt(t.value.low) : ""
+  const high = t.value ? fmt(t.value.high) : ""
   const reason = t.value ? null : reasonCopy(t.reason, t.nightsLeft).short
   return (
     <View accessible accessibilityLabel={reason ? tr("target.spokenReason", { reason }) : tr("target.spoken", { low, high })} className="min-h-[52px] flex-row items-center gap-3 py-2">

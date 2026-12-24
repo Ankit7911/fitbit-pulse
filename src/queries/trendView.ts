@@ -217,13 +217,13 @@ export const TREND_VIEW = {
     ] }; },
   },
   strain: {
-    group: "strain", get label() { return i18n.t("trends:viewLabel.strain"); }, get card() { return i18n.t("trends:viewCard.strain"); }, get short() { return i18n.t("trends:viewShort.strain"); }, unit: "%", format: "int", direction: "neutral", colorBy: "strain", chart: "bars", agg: "daily",
-    pick: (r) => dayStrainOf(r.s1), partialToday: true, domain: [0, 100],
-    get bands() { return { title: i18n.t("trends:bandsTitle.strain"), round: 0, list: [
-      { key: "all_out", label: i18n.t("trends:bandLabel.allOut"), min: 80, detail: ">79%" },
-      { key: "strenuous", label: i18n.t("trends:bandLabel.strenuous"), min: 61, detail: "61-79%" },
-      { key: "moderate", label: i18n.t("trends:bandLabel.moderate"), min: 41, detail: "41-60%" },
-      { key: "light", label: i18n.t("trends:bandLabel.light"), min: -Infinity, detail: "≤40%" },
+    group: "strain", get label() { return i18n.t("trends:viewLabel.strain"); }, get card() { return i18n.t("trends:viewCard.strain"); }, get short() { return i18n.t("trends:viewShort.strain"); }, unit: "", format: "decimal1", direction: "neutral", colorBy: "strain", chart: "bars", agg: "daily",
+    pick: (r) => { const v = dayStrainOf(r.s1); return v == null ? null : Math.round(Math.max(0, Math.min(21, (v / 100) * 21)) * 10) / 10; }, partialToday: true, domain: [0, 21],
+    get bands() { return { title: i18n.t("trends:bandsTitle.strain"), round: 1, list: [
+      { key: "all_out", label: i18n.t("trends:bandLabel.allOut"), min: 16.8, detail: ">16.7" },
+      { key: "strenuous", label: i18n.t("trends:bandLabel.strenuous"), min: 12.8, detail: "12.8–16.7" },
+      { key: "moderate", label: i18n.t("trends:bandLabel.moderate"), min: 8.6, detail: "8.6–12.7" },
+      { key: "light", label: i18n.t("trends:bandLabel.light"), min: -Infinity, detail: "≤8.5" },
     ] }; },
     get about() { return { body: [
       i18n.t("trends:aboutBody.strain1"),

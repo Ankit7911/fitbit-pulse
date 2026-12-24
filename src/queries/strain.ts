@@ -134,13 +134,14 @@ const pct = (x: number) => `${Math.round(x)}%`;
 /** Strain Coach copy (spec §7.3), by position against today's target. */
 export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined): string | null {
   if (strain.value == null || !target) return null;
+  const fmt = (x: number) => Math.max(0, Math.min(21, (x / 100) * 21)).toFixed(1);
   const { low, high } = target;
-  const range = `${Math.round(low)} - ${pct(high)}`;
-  if (row?.recovery?.value != null && row.recovery.value < 34) return i18n.t("strain:coach.rest", { low: Math.round(low), high: pct(high) });
+  const range = `${fmt(low)}–${fmt(high)}`;
+  if (row?.recovery?.value != null && row.recovery.value < 34) return i18n.t("strain:coach.rest", { low: fmt(low), high: fmt(high) });
   if (strain.value < low) {
     // ponytail: about 1.7 minutes of moderate activity per strain percent near the target; a rough guide, not a model.
     const minutes = Math.max(10, Math.round(((low - strain.value) * 1.7) / 5) * 5);
-    return i18n.t("strain:coach.below", { range, strain: pct(strain.value), count: minutes });
+    return i18n.t("strain:coach.below", { range, strain: fmt(strain.value), count: minutes });
   }
   if (strain.value <= high) return i18n.t("strain:coach.inside", { range });
   return i18n.t("strain:coach.past");

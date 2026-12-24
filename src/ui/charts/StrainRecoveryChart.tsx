@@ -91,7 +91,7 @@ export function StrainRecoveryChart({ points, today }: { points: StrainRecoveryP
         const side = (i: number, k: "strain" | "recovery") => (labelDy(rows, i, k) < 0 ? ("above" as const) : ("below" as const));
         const labels = rows.flatMap((r, i) => [
           ...(r.recovery === null ? [] : [{ key: `rv${r.day}`, x: centers[i], y: yr(r.recovery), text: `${Math.round(r.recovery)}%`, prefer: side(i, "recovery"), color: css(`var(--${BAND_TEXT[recoveryBand(r.recovery)]})`) }]),
-          ...(r.strain === null ? [] : [{ key: `sv${r.day}`, x: centers[i], y: ys(r.strain), text: formatValue("int", r.strain), prefer: side(i, "strain"), color: c["strain-text"] }]),
+          ...(r.strain === null ? [] : [{ key: `sv${r.day}`, x: centers[i], y: ys(r.strain), text: Math.max(0, Math.min(21, (r.strain / 100) * 21)).toFixed(1), prefer: side(i, "strain"), color: c["strain-text"] }]),
         ]);
         // Centre offsets equal to the web's baselines (10 above, 20 below the point) for 12 px text; the day ticks start 8 px under the plot.
         const placed = placeLabels(labels, { dots: labels.map((l) => ({ x: l.x, y: l.y, r: 5 })), lines: [...runs(rec), ...runs(str)], top: 0, bottom: y1 + 6, above: -14, below: 16 });
@@ -107,7 +107,7 @@ export function StrainRecoveryChart({ points, today }: { points: StrainRecoveryP
               {rows.map((r, i) => (r.strain === null ? null : <HollowDot key={`s${r.day}`} x={centers[i]} y={ys(r.strain)} r={4} stroke={c.strain} />))}
             </PlotCanvas>
             {LEFT_TICKS.map((v) => (
-              <ChartLabel key={`l${v}`} x={x0 - 8} y={ys(v)} anchor="end" w={24} className="font-semibold" color={c["strain-text"]}>{String(v)}</ChartLabel>
+              <ChartLabel key={`l${v}`} x={x0 - 8} y={ys(v)} anchor="end" w={24} className="font-semibold" color={c["strain-text"]}>{Math.round((v / 100) * 21).toString()}</ChartLabel>
             ))}
             {RIGHT_TICKS.map((v) => (
               <ChartLabel key={`r${v}`} x={x1 + 8} y={yr(v)} anchor="start" w={40} className="font-semibold" color={css(`var(--${BAND_TEXT[recoveryBand(v)]})`)}>{`${v}%`}</ChartLabel>
