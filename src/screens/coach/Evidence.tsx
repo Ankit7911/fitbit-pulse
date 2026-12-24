@@ -54,10 +54,10 @@ type DayDigest = CoachOutputs["get_day"];
 
 function Ring({ label, variant, m, unit }: { label: string; variant: MiniRingVariant; m: { value: number | null; reason: string | null }; unit?: string }) {
   return (
-    <View className="flex-1 items-center gap-1 rounded-md bg-secondary p-3">
+    <View className="flex-1 items-center gap-1.5 rounded-xl bg-secondary p-3">
       <MiniRing variant={variant} value={m.value} />
-      <Text className={cn("font-numeric font-bold", m.value === null ? "text-sm text-foreground-secondary" : "text-xl")}>{m.value === null ? reasonCopy(m.reason).short : `${m.value}${unit ?? ""}`}</Text>
-      <Text className="text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">{label}</Text>
+      <Text className={cn("font-numeric font-semibold", m.value === null ? "text-sm text-foreground-secondary" : "text-2xl")}>{m.value === null ? reasonCopy(m.reason).short : `${m.value}${unit ?? ""}`}</Text>
+      <Text className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{label}</Text>
     </View>
   );
 }
