@@ -12,7 +12,7 @@ import { failureText } from "@/coach/failure";
 import { i18n } from "@/i18n/config";
 import { deviceTransport, useLastCaptured } from "@/coach/session";
 import { clearCaptured, forgetMemories } from "@/coach/storage";
-import { Mark } from "@/ui/brand";
+import { EcgMark } from "@/ui/brand";
 import { cn } from "@/ui/cn";
 import { Gradient } from "@/ui/Gradient";
 import { Icon } from "@/ui/Icon";
@@ -45,7 +45,7 @@ export function CoachMark({ size }: { size: number }) {
     <View accessibilityElementsHidden className="overflow-hidden rounded-full p-px" style={{ width: size, height: size }}>
       <Gradient from={c["insight-from"]} to={c["insight-to"]} angle="xy" />
       <View className="flex-1 items-center justify-center rounded-full bg-background">
-        <Mark size={Math.round(size * 0.42)} />
+        <EcgMark height={Math.round(size * 0.34)} tone="foreground" />
       </View>
     </View>
   );

@@ -21,6 +21,7 @@ import { DURATION } from "@/ui/motion";
 import { cn } from "@/ui/cn";
 import { getAiDailyInsight } from "@/coach/dailyInsight";
 import { useCoachSetup } from "@/coach/session";
+import { getBodyReminderItem } from "@/lib/bodyReminder";
 
 export type HomeInsightItem = { key: string; title: string; body: string; href: string };
 
@@ -53,9 +54,19 @@ export function HomeInsight({ day, items: all, className }: { day: string; items
   const [dismissed, setDismissed] = useState<string[] | null>(null);
   const [heights, setHeights] = useState<number[]>([]);
   const [aiItem, setAiItem] = useState<HomeInsightItem | null>(null);
+  const [bodyItem, setBodyItem] = useState<HomeInsightItem | null>(null);
   const setup = useCoachSetup();
   const aiEnabled = !!setup?.aiDailyInsights;
   const shadow = useCardStyle();
+  useEffect(() => {
+    let live = true;
+    void getBodyReminderItem().then((res) => {
+      if (live) setBodyItem(res);
+    });
+    return () => {
+      live = false;
+    };
+  }, [day]);
   useEffect(() => {
     let live = true;
     if (!aiEnabled || all.length === 0) {
@@ -81,7 +92,7 @@ export function HomeInsight({ day, items: all, className }: { day: string; items
       live = false;
     };
   }, [day]);
-  const combined = aiItem ? [aiItem, ...all] : all;
+  const combined = [...(aiItem ? [aiItem] : []), ...all, ...(bodyItem ? [bodyItem] : [])];
   const items = dismissed ? combined.filter((it) => !dismissed.includes(it.key)) : combined;
   const n = items.length;
   if (!n || dismissed === null) return null;

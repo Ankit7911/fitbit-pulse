@@ -24,6 +24,10 @@ export type BackgroundSettings = {
   healthMonitor: boolean;
   /** "Weekly report ready", Monday morning once last week's report is complete. */
   weeklyReport: boolean;
+  /** Smart evening check-in correlating Recovery, Strain, and Energy Bank. */
+  eveningCheckIn: boolean;
+  /** 24-hour "HH:mm" for the evening check-in. */
+  eveningCheckInTime: string;
 };
 
 /** The wind-down lead times Settings offers, in minutes. */
@@ -40,6 +44,8 @@ export const DEFAULT_SETTINGS: BackgroundSettings = {
   strainTarget: false,
   healthMonitor: false,
   weeklyReport: false,
+  eveningCheckIn: false,
+  eveningCheckInTime: "20:30",
 };
 
 /** Settings › App's two earlier toggles ("1" on), kept before this module existed; moved into the settings once. */

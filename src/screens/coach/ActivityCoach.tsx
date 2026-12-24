@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { View } from "react-native"
 import { ChevronUp } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { Mark } from "@/ui/brand"
+import { EcgMark } from "@/ui/brand"
 import { cn } from "@/ui/cn"
 import { Glass } from "@/ui/Glass"
 import { Gradient } from "@/ui/Gradient"
@@ -27,7 +27,7 @@ function CoachGlyph() {
     <View accessibilityElementsHidden className="size-7 shrink-0 overflow-hidden rounded-full p-px">
       <Gradient from={c["insight-from"]} to={c["insight-to"]} angle="xy" />
       <View className="flex-1 items-center justify-center rounded-full bg-background">
-        <Mark size={14} />
+        <EcgMark height={11} tone="foreground" />
       </View>
     </View>
   )
