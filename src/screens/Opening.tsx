@@ -10,9 +10,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import Animated, { Easing, runOnJS, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
-import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from "react-native-svg";
-
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 
 /** The splash colours and the mark's size: app.json's expo-splash-screen `backgroundColor`, `dark.backgroundColor`, `imageWidth`. */
 const GROUND = { light: "#f6f8f9", dark: "#101518" } as const;
@@ -95,10 +93,22 @@ export function Opening({ ready }: { ready: boolean }) {
           <Circle cx={GLOW / 2} cy={GLOW / 2} r={GLOW / 2} fill="url(#opening-glow)" />
         </Svg>
       </Animated.View>
-      <View style={{ width: BOX, height: BOX }}>
-        <Svg viewBox={`${4.5 - PAD} ${4.5 - PAD} ${15 + 2 * PAD} ${15 + 2 * PAD}`} width={BOX} height={BOX}>
-          <AnimatedRect x={6.9} y={4.5} width={4.2} height={11} rx={2.1} fill={LUB} animatedProps={upProps} />
-          <AnimatedRect x={12.9} y={8.5} width={4.2} height={11} rx={2.1} fill={DUB} animatedProps={downProps} />
+      <View style={{ width: BOX, height: BOX, alignItems: "center", justifyContent: "center" }}>
+        <Svg viewBox="0 0 36 22" width={68} height={42}>
+          <Defs>
+            <RadialGradient id="ecg-grad" cx="50%" cy="50%" r="60%">
+              <Stop offset="0" stopColor={LUB} />
+              <Stop offset="1" stopColor={DUB} />
+            </RadialGradient>
+          </Defs>
+          <Path
+            d="M3 12 H11.5 L15.5 4.5 L20.5 17.5 L24.5 12 H33"
+            fill="none"
+            stroke="url(#ecg-grad)"
+            strokeWidth={3.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </Svg>
       </View>
     </Animated.View>

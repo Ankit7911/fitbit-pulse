@@ -10,7 +10,7 @@ import { Icon } from "../Icon";
 import { Press } from "../Press";
 import { Text } from "../Text";
 import { toast } from "../Toast";
-import { Wordmark } from "../brand";
+import { EcgMark } from "../brand";
 
 export type ShareCard = {
   /** What the card shows, e.g. "Recovery"; also names the button for screen readers. */
@@ -78,7 +78,7 @@ function SharePreview({ card, onClose }: { card: ShareCard; onClose: () => void 
           <View ref={ref} collapsable={false} className="gap-8 px-5 pb-8 pt-6">
             <Ground />
             <View className="flex-row items-center justify-between">
-              <Wordmark height={14} tone="foreground" />
+              <EcgMark height={14} tone="foreground" />
               <Text className="text-[13px] font-medium leading-4 tabular-nums text-foreground-secondary">{card.date}</Text>
             </View>
             <View pointerEvents="none" className="items-center gap-6">
