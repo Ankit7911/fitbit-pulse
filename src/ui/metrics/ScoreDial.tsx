@@ -144,7 +144,7 @@ export function ScoreDial(props: ScoreDialProps) {
   // The track sits 0.25 px inside each edge of the arc, so no dark fringe shows along the fill.
   const trackR = rad - 2.25 - (s.ring - 0.5) / 2;
   const fillR = rad - INSET - s.ring / 2;
-  const valueSize = s.value * cqi;
+  const valueSize = s.value * cqi * (variant === "strain" && !empty ? 1.1 : 1);
 
   // Gauge geometry: a thin arc inset 4 px (room for the needle's overhang) and a needle reaching 22 px inside it.
   const gaugeRing = compact ? 4 : lg ? 7 : 4;

@@ -1,10 +1,11 @@
-import { cloneElement, Fragment, isValidElement, useCallback, useMemo, useState, type ReactNode } from "react";
+import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { Trans, useTranslation } from "react-i18next";
 import { i18n } from "@/i18n/config";
 import { STRESS_WORD } from "@/lib/bands";
-import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Pencil, Sun, TriangleAlert } from "lucide-react-native";
+import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Pencil, Sun, TriangleAlert, X } from "lucide-react-native";
 import { isDashboardKey } from "@/lib/dashboard";
 import { dashboardChoice } from "@/actions/dashboard";
 import { homeLayout } from "@/actions/homeLayout";
@@ -146,7 +147,7 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
 
   // Home's blocks under the dials, keyed as Edit Home stores them; null where the day has nothing to show.
   const modules: Record<HomeModule, ReactNode> = {
-    alert: vm.monitorAlert && <MonitorAlert alert={vm.monitorAlert} href={at("/health/monitor")} />,
+    alert: vm.monitorAlert && <MonitorAlert alert={vm.monitorAlert} href={at("/health/monitor")} day={d} />,
     heartRate: vm.isToday && <HeartRateTile phoneOnly={!!vm.phone} />,
     monitor: vm.phone ? (
       <PhoneActivity stats={vm.phone} link={{ d, today }} />
@@ -362,9 +363,24 @@ function JournalWeek({ vm, at }: { vm: HomePageVM; at: (href: string) => string 
   );
 }
 
-function MonitorAlert({ alert, href }: { alert: NonNullable<HomeVM["monitorAlert"]>; href: string }) {
+const ALERT_DISMISSED_KEY = "pulse.home.monitorAlert.dismissed";
+
+function MonitorAlert({ alert, href, day }: { alert: NonNullable<HomeVM["monitorAlert"]>; href: string; day: string }) {
   const { c } = useTheme();
   const { t } = useTranslation("home");
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(ALERT_DISMISSED_KEY)
+      .then((saved) => {
+        if (live) setDismissed(saved === day);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [day]);
+  if (dismissed) return null;
   const illness = alert.kind === "illness";
   const names = alert.names.length > 1 ? t("alert.namesAnd", { rest: alert.names.slice(0, -1).join(", "), last: alert.names.at(-1) }) : (alert.names[0] ?? t("alert.someVitals"));
   // ring-1 ring-recovery-red/60 (or warning/50): one more shadow on the card's own.
@@ -375,7 +391,7 @@ function MonitorAlert({ alert, href }: { alert: NonNullable<HomeVM["monitorAlert
       <View className="pt-px">
         <Icon icon={illness ? CircleAlert : TriangleAlert} size={20} tone={illness ? "recovery-red-text" : "warning-text"} strokeWidth={1.75} />
       </View>
-      <View className="min-w-0 flex-1 gap-0.5">
+      <View className="min-w-0 flex-1 gap-0.5 pr-6">
         <Text className="text-base font-semibold leading-[22px]">{illness ? t("alert.illnessTitle") : t("alert.flaggedTitle", { count: alert.count })}</Text>
         <View className="gap-2">
           <Text className="text-[15px] leading-[22px] text-foreground-secondary">
@@ -387,6 +403,19 @@ function MonitorAlert({ alert, href }: { alert: NonNullable<HomeVM["monitorAlert
           </Press>
         </View>
       </View>
+      <Press
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss alert"
+        hitSlop={{ left: 10, right: 10, top: 10, bottom: 10 }}
+        onPress={() => {
+          setDismissed(true);
+          AsyncStorage.setItem(ALERT_DISMISSED_KEY, day).catch(() => {});
+        }}
+        className="absolute right-2.5 top-2.5 size-7 items-center justify-center rounded-full bg-foreground/10"
+      >
+        <Icon icon={X} size={14} tone="foreground-secondary" strokeWidth={2.2} />
+      </Press>
     </View>
   );
 }
