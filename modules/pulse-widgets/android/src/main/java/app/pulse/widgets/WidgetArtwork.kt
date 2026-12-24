@@ -23,7 +23,7 @@ import kotlin.math.min
  * ignores font resources. So everything set in Pulse type (Barlow numbers, Figtree labels) is a bounded Canvas bitmap,
  * drawn for one theme: `night` picks values-night colours, whatever the app process is showing.
  */
-internal class WidgetArtwork(base: Context, night: Boolean) {
+internal class WidgetArtwork(base: Context, private val night: Boolean) {
   private val context = base.createConfigurationContext(Configuration(base.resources.configuration).apply {
     uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
   })
@@ -173,7 +173,7 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     val pad = min(12f, rect.height() * .16f).coerceAtLeast(7f)
     val accent = if (isLive) zoneColor(liveBpm) else secondary
     val labelP = labelPaint(if (isLive) accent else secondary, 9.5f)
-    val captionP = if (isLive) paint(accent, 9.5f, bodyFace, 0f, bold = true) else captionPaint(9.5f)
+    val captionP = if (isLive) paint(accent, 9.5f, labelFace, 0f) else captionPaint(9.5f)
     val labelH = lineHeight(labelP)
     val captionH = if (caption.isBlank()) 0f else lineHeight(captionP)
     val left = rect.left + pad; val inner = rect.width() - 2 * pad
@@ -200,7 +200,7 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     val captionP = captionPaint()
     val titleH = lineHeight(titleP); val captionH = lineHeight(captionP)
     // The title row carries when the reading was taken, so the bpm gets the card's full height below it.
-    val readingP = if (isLive) paint(accent, 10f, bodyFace, 0f, bold = true) else captionPaint()
+    val readingP = if (isLive) paint(accent, 10f, labelFace, 0f) else captionPaint()
     val titleText = title.uppercase(Locale.getDefault())
     val titleWidth = min(titleP.measureText(titleText), (width - 2 * pad) * .5f)
     line(c, titleText, pad, pad + titleH / 2, titleWidth, titleP)
