@@ -134,7 +134,7 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
       c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
     }
     val hole = d - 16 * k
-    val valueP = paint(if (valid) fg else muted, hole * .34f, numeric, -.01f, scaled = false)
+    val valueP = paint(if (valid) fg else muted, hole * .34f, numericUnit, -.01f, scaled = false)
     val unitP = paint(valueP.color, hole * .34f * .55f, numeric, scaled = false)
     val bounds = Rect().also { valueP.getTextBounds("0", 0, 1, it) }
     valueUnit(c, value, unit, cx, cy - (bounds.top + bounds.bottom) / 2f, hole * .88f, valueP, unitP, center = true)

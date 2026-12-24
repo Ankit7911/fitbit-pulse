@@ -234,7 +234,7 @@ export function ScoreDial(props: ScoreDialProps) {
           <ReasonCentre code={reason!.code} text={reason!.short} cqi={cqi} />
         ) : (
           <Text
-            className={cn("font-numeric font-bold tabular-nums", empty && "text-muted-foreground", compact && gauge && r.word?.className)}
+            className={cn("font-numeric font-semibold tabular-nums", empty && "text-muted-foreground", compact && gauge && r.word?.className)}
             style={{ fontSize: valueSize, ...capTrim(valueSize, "numeric"), letterSpacing: s.tracking * valueSize }}
           >
             {r.text}
