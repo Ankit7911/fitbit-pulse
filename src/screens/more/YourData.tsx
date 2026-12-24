@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Download, Upload } from "lucide-react-native";
 import { type ExportFormat, type ExportKind, shareExport } from "@/actions/export";
 import { pickAndImportJournal } from "@/actions/journalImport";
+import { pickAndRestoreBackup, shareFullBackup } from "@/actions/backup";
 import { DAY, FORMATS, formatDay } from "@/lib/format";
 import { getYourData } from "@/queries/settings";
 import { queryCtx } from "@/state/app";
@@ -141,6 +142,48 @@ export function YourDataScreen() {
                 >
                   <Icon icon={Upload} size={20} tone="secondary-foreground" />
                   <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "journal-import" ? "IMPORTING…" : "IMPORT JSON"}</Text>
+                </Button>
+              </View>
+            </SectionShell>
+
+            <SectionShell variant="card" title="Full Backup" info={false}>
+              <Text className={BODY}>Save or restore your profile, custom behaviours, and entire journal history in one file.</Text>
+              <View className="mt-4 flex-row gap-2">
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={busy !== null}
+                  accessibilityLabel="Export Full Backup"
+                  onPress={async () => {
+                    haptic.tap();
+                    setBusy("backup-export");
+                    const r = await shareFullBackup(queryCtx());
+                    setBusy(null);
+                    if (!r.ok) toast.error(r.error);
+                  }}
+                >
+                  <Icon icon={Download} size={20} tone="secondary-foreground" />
+                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "backup-export" ? "SAVING…" : "BACKUP"}</Text>
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={busy !== null}
+                  accessibilityLabel="Restore Full Backup"
+                  onPress={async () => {
+                    haptic.tap();
+                    setBusy("backup-restore");
+                    const r = await pickAndRestoreBackup(queryCtx());
+                    setBusy(null);
+                    if (!r.ok) toast.error(r.error);
+                    else if (r.data !== null) {
+                      toast.success(`Restored backup (${r.data} journal entries)`);
+                      reload();
+                    }
+                  }}
+                >
+                  <Icon icon={Upload} size={20} tone="secondary-foreground" />
+                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "backup-restore" ? "RESTORING…" : "RESTORE"}</Text>
                 </Button>
               </View>
             </SectionShell>

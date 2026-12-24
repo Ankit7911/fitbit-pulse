@@ -1,4 +1,5 @@
 // Strain `/strain` (spec §7.3). Ported from Pulse's src/server/queries/strain.ts.
+import { formatLogStrain } from "@/lib/strainScale";
 import { i18n } from "@/i18n/config";
 import { inUnits } from "@/lib/units";
 import { addDays } from "@/lib/time";
@@ -134,7 +135,7 @@ const pct = (x: number) => `${Math.round(x)}%`;
 /** Strain Coach copy (spec §7.3), by position against today's target. */
 export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined): string | null {
   if (strain.value == null || !target) return null;
-  const fmt = (x: number) => Math.max(0, Math.min(21, (x / 100) * 21)).toFixed(1);
+  const fmt = formatLogStrain;
   const { low, high } = target;
   const range = `${fmt(low)}–${fmt(high)}`;
   if (row?.recovery?.value != null && row.recovery.value < 34) return i18n.t("strain:coach.rest", { low: fmt(low), high: fmt(high) });

@@ -112,7 +112,7 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     val value = if (valid) metric!!.optString("display", "--") else "--"
     val unit = if (valid) metric?.optString("unit").orEmpty() else ""
     if (key in RINGS) ring(c, metric, value, unit, label, valid, caption, width, height)
-    else statCard(c, RectF(inset, 0f, width - inset, height), key, value, unit, label, caption)
+    else statCard(c, RectF(inset, 0f, width - inset, height), key, value, unit, label, caption, key == "heart_rate" && valid && metric?.optBoolean("liveBle") == true, metric?.optInt("value", 0) ?: 0)
   }
 
   /** Home's md dial (ScoreDial): the 4°-356° track and fill on a 92-unit box, the value in Barlow inside, the label under it. */
@@ -142,12 +142,38 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     line(c, caption, cx, top + d + 4 + labelH + captionH / 2, width - 4, captionP, Paint.Align.CENTER)
   }
 
+  private fun liveCard(c: Canvas, rect: RectF) {
+    val radius = 14f
+    val topCol = if (night) 0xFF0E3458.toInt() else 0xFFDBEAFE.toInt()
+    val botCol = if (night) 0xFF0A1624.toInt() else 0xFFF8FAFC.toInt()
+    val strokeCol = if (night) 0xFF3B82F6.toInt() else 0xFF60A5FA.toInt()
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, topCol, botCol, Shader.TileMode.CLAMP)
+    }
+    c.drawRoundRect(rect, radius, radius, fill)
+    val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      style = Paint.Style.STROKE
+      strokeWidth = 1.25f
+      color = strokeCol
+      alpha = if (night) 140 else 160
+    }
+    c.drawRoundRect(RectF(rect.left + 0.6f, rect.top + 0.6f, rect.right - 0.6f, rect.bottom - 0.6f), radius, radius, rim)
+  }
+
+  private fun zoneColor(bpm: Int): Int = when {
+    bpm >= 155 -> 0xFFF20024.toInt() // Peak
+    bpm >= 125 -> 0xFFFFA722.toInt() // Cardio
+    bpm >= 90 -> 0xFF12C805.toInt()  // Fat Burn
+    else -> 0xFF4DA3E8.toInt()       // Rest / Easy (blue)
+  }
+
   /** The app's stat card: the label at the top, the value and unit (ValueUnit) at the foot, an honest-state caption under it. */
-  private fun statCard(c: Canvas, rect: RectF, key: String, value: String, unit: String, label: String, caption: String) {
-    card(c, rect)
+  private fun statCard(c: Canvas, rect: RectF, key: String, value: String, unit: String, label: String, caption: String, isLive: Boolean = false, liveBpm: Int = 0) {
+    if (isLive) liveCard(c, rect) else card(c, rect)
     val pad = min(12f, rect.height() * .16f).coerceAtLeast(7f)
-    val labelP = labelPaint(secondary, 9.5f)
-    val captionP = captionPaint(9.5f)
+    val accent = if (isLive) zoneColor(liveBpm) else secondary
+    val labelP = labelPaint(if (isLive) accent else secondary, 9.5f)
+    val captionP = if (isLive) paint(accent, 9.5f, bodyFace, 0f, bold = true) else captionPaint(9.5f)
     val labelH = lineHeight(labelP)
     val captionH = if (caption.isBlank()) 0f else lineHeight(captionP)
     val left = rect.left + pad; val inner = rect.width() - 2 * pad
@@ -157,7 +183,7 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     val room = rect.height() - 2 * pad - labelH - captionH
     val size = min(30f, room * .95f).coerceAtLeast(10f)
     val valueP = paint(if (value == "--") muted else fg, size, numeric, -.01f, scaled = false)
-    val unitP = paint(secondary, max(9f, size * .42f), numericUnit, scaled = false)
+    val unitP = paint(if (isLive) accent else secondary, max(9f, size * .42f), numericUnit, scaled = false)
     val baseline = rect.bottom - pad - captionH - (room - size * .72f).coerceAtLeast(0f) * .25f
     valueUnit(c, value, unit, left, baseline, inner, valueP, unitP, center = false)
     line(c, caption, left, rect.bottom - pad - captionH / 2, inner, captionP)
@@ -165,13 +191,16 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
 
   /** Home's heart-rate card: title, the heart and bpm, when it was read; the 30 minutes before it on the right. */
   fun heartRate(metric: JSONObject?, valid: Boolean, title: String, reading: String, window: String, width: Float, height: Float): Bitmap = image(width, height) { c ->
-    card(c, RectF(0f, 0f, width, height))
+    val isLive = valid && metric?.optBoolean("liveBle") == true
+    val liveBpm = metric?.optInt("value", 0) ?: 0
+    val accent = if (isLive) zoneColor(liveBpm) else red
+    if (isLive) liveCard(c, RectF(0f, 0f, width, height)) else card(c, RectF(0f, 0f, width, height))
     val pad = min(12f, height * .16f)
     val titleP = labelPaint(fg, 10.5f)
     val captionP = captionPaint()
     val titleH = lineHeight(titleP); val captionH = lineHeight(captionP)
     // The title row carries when the reading was taken, so the bpm gets the card's full height below it.
-    val readingP = captionPaint()
+    val readingP = if (isLive) paint(accent, 10f, bodyFace, 0f, bold = true) else captionPaint()
     val titleText = title.uppercase(Locale.getDefault())
     val titleWidth = min(titleP.measureText(titleText), (width - 2 * pad) * .5f)
     line(c, titleText, pad, pad + titleH / 2, titleWidth, titleP)
@@ -183,7 +212,7 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     val glyph = size * .55f
     heart(c, pad, baseline - size * .36f - glyph / 2, glyph)
     val valueP = paint(if (valid) fg else muted, size, numeric, -.01f, scaled = false)
-    val unitP = paint(secondary, max(9f, size * .38f), numericUnit, scaled = false)
+    val unitP = paint(if (isLive) accent else secondary, max(9f, size * .38f), numericUnit, scaled = false)
     valueUnit(c, if (valid) metric!!.optString("display", "--") else "--", if (valid) "bpm" else "", pad + glyph + 6, baseline, leftWidth - glyph - 6, valueP, unitP, center = false)
     if (!valid) return@image
     val series = metric?.optJSONArray("trend")
@@ -203,8 +232,8 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
           connected = true; lastX = x; lastY = y
         }
       }
-      c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red; style = Paint.Style.STROKE; strokeWidth = 1.5f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND })
-      c.drawCircle(lastX, lastY, 2.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red })
+      c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; style = Paint.Style.STROKE; strokeWidth = 1.75f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND })
+      c.drawCircle(lastX, lastY, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
     }
     line(c, window, left, height - pad - captionH / 2, right - left, captionP)
   }

@@ -1,6 +1,7 @@
 // Home `/` (spec §7.1). Ported from Pulse's src/server/queries/home.ts.
 import { i18n } from "@/i18n/config";
 import { inUnits, shownValue } from "@/lib/units";
+import { formatLogStrain } from "@/lib/strainScale";
 import { addDays, localMinutes } from "@/lib/time";
 import { energyBand } from "@/core/engine/energyBank";
 import {
@@ -161,7 +162,7 @@ const pct = (x: number) => `${Math.round(x)}%`;
 
 type DayScores = { recovery: Metric<number>; strain: Metric<number>; target: [number, number] | null };
 
-const toWhoopStrain = (pctVal: number) => Math.max(0, Math.min(21, (pctVal / 100) * 21)).toFixed(1);
+const toWhoopStrain = (pctVal: number) => formatLogStrain(pctVal);
 
 function mean7(rows: Map<string, DayRow>, day: string, pick: (r: DayRow) => number | null | undefined): number | null {
   const vals: number[] = [];

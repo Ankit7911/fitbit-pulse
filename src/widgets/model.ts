@@ -4,6 +4,7 @@ import { i18n } from "@/i18n/config";
 import { recoveryBand } from "@/lib/bands";
 import { getLocale } from "@/lib/locale";
 import { reasonCopy, type Metric } from "@/lib/reasons";
+import { formatLogStrain } from "@/lib/strainScale";
 import type { HomeVM } from "@/queries/types";
 import { LIGHT } from "@/ui/palette";
 
@@ -58,7 +59,7 @@ export function widgetMetric(key: WidgetKey, metric: Metric<number>): WidgetMetr
   const display = value === null
     ? "--"
     : key === "strain"
-      ? Math.max(0, Math.min(21, (value / 100) * 21)).toFixed(1)
+      ? formatLogStrain(value)
       : key === "stress"
         ? Math.max(0, Math.min(3, (value / 100) * 3)).toFixed(1)
         : new Intl.NumberFormat(getLocale(), { maximumFractionDigits: spec.decimal ? 1 : 0 }).format(value);

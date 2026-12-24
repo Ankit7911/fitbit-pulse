@@ -1,3 +1,4 @@
+import { formatLogStrain } from "@/lib/strainScale";
 import { i18n } from "@/i18n/config";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -99,7 +100,7 @@ export function ActivityCard({ name, kind, strain, start, end, href, timeZone, d
   const glyph = ACTIVITY_ICON[kind];
   const s = clock(start, timeZone);
   const e = clock(end, timeZone);
-  const value = strain.value === null ? "--" : Math.max(0, Math.min(21, (strain.value / 100) * 21)).toFixed(1);
+  const value = strain.value === null ? "--" : formatLogStrain(strain.value);
   const distance = distanceText(distanceKm, paceS);
   const noStrain = strain.value === null;
   // The full reason when it is the only caption; beside a distance, the short form keeps the row on one line.

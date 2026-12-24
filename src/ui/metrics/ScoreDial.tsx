@@ -6,6 +6,7 @@ import Svg, { Defs, LinearGradient, Path, Polygon, RadialGradient, Stop } from "
 import { ChevronRight } from "lucide-react-native";
 import { BAND_WORD, DATA_COLORS, dialColor, recoveryBand, STRESS_COLOR, STRESS_WORD, stressLevel, type DataColor } from "@/lib/bands";
 import { dialAriaLabel, formatValue, type FormatKey, unitLabel } from "@/lib/format";
+import { formatLogStrain } from "@/lib/strainScale";
 import { reasonCopy, type MetricTag, type ReasonCode } from "@/lib/reasons";
 import { EcgMark } from "../brand";
 import { arcPath, polar } from "../charts/geometry";
@@ -94,13 +95,12 @@ function resolve(p: ScoreDialProps): Resolved {
       };
     }
     case "strain": {
-      // WHOOP 0.0–21.0 scale display; ring fill stays mapped to 0–100% progress.
-      const whoopStrain = p.value === null ? null : Math.max(0, Math.min(21, (p.value / 100) * 21));
+      // Logarithmic 0.0–21.0 scale display; ring fill stays mapped to 0–100% progress.
       return {
         label: p.label ?? i18n.t("ui:dial.strain"),
         max: 100,
         color: DATA_COLORS[dialColor("strain", p.value ?? 0)].css,
-        text: whoopStrain === null ? "--" : whoopStrain.toFixed(1),
+        text: p.value === null ? "--" : formatLogStrain(p.value),
       };
     }
     case "sleep":

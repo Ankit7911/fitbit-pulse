@@ -18,6 +18,19 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.family.fitbitpulse",
+      "intentFilters": [
+        {
+          "action": "SEND",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "mimeType": "application/json"
+            }
+          ]
+        }
+      ],
       "permissions": [
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_DISTANCE",

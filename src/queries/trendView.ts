@@ -21,6 +21,7 @@ import {
 } from "@/lib/trend";
 import { addDays, localMinutes } from "@/lib/time";
 import { activityKind, exercisesBetween, finite, firstDay, loadDays, meanSd, todayOf, dayStrainOf, type DayRow, type ExerciseRow, type QueryCtx, vo2Of } from "./common";
+import { roundLogStrain } from "@/lib/strainScale";
 
 // The Trend View `/trend/[key]` (spec §11 R29): one metric over a W / M / 6M window that steps back through time,
 // against the window before it, with a verdict, a breakdown and an explainer.
@@ -218,12 +219,12 @@ export const TREND_VIEW = {
   },
   strain: {
     group: "strain", get label() { return i18n.t("trends:viewLabel.strain"); }, get card() { return i18n.t("trends:viewCard.strain"); }, get short() { return i18n.t("trends:viewShort.strain"); }, unit: "", format: "decimal1", direction: "neutral", colorBy: "strain", chart: "bars", agg: "daily",
-    pick: (r) => { const v = dayStrainOf(r.s1); return v == null ? null : Math.round(Math.max(0, Math.min(21, (v / 100) * 21)) * 10) / 10; }, partialToday: true, domain: [0, 21],
+    pick: (r) => { const v = dayStrainOf(r.s1); return v == null ? null : roundLogStrain(v); }, partialToday: true, domain: [0, 21],
     get bands() { return { title: i18n.t("trends:bandsTitle.strain"), round: 1, list: [
       { key: "all_out", label: i18n.t("trends:bandLabel.allOut"), min: 16.8, detail: ">16.7" },
-      { key: "strenuous", label: i18n.t("trends:bandLabel.strenuous"), min: 12.8, detail: "12.8–16.7" },
-      { key: "moderate", label: i18n.t("trends:bandLabel.moderate"), min: 8.6, detail: "8.6–12.7" },
-      { key: "light", label: i18n.t("trends:bandLabel.light"), min: -Infinity, detail: "≤8.5" },
+      { key: "strenuous", label: i18n.t("trends:bandLabel.strenuous"), min: 14.9, detail: "14.9–16.7" },
+      { key: "moderate", label: i18n.t("trends:bandLabel.moderate"), min: 12.1, detail: "12.1–14.8" },
+      { key: "light", label: i18n.t("trends:bandLabel.light"), min: -Infinity, detail: "≤12.0" },
     ] }; },
     get about() { return { body: [
       i18n.t("trends:aboutBody.strain1"),

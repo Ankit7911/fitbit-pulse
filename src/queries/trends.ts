@@ -5,6 +5,7 @@ import { inUnits } from "@/lib/units";
 import { addDays } from "@/lib/time";
 import { EXTRA_METRICS, type ExtraKey, type FormatKey, type GoodDirection, metricHref, RANGE_DAYS, RANGES, type TrendRange } from "./_lib";
 import { type DayRow, finite, loadDays, none, ok, type QueryCtx, todayOf, dayStrainOf } from "./common";
+import { roundLogStrain } from "@/lib/strainScale";
 import type { DayPoint, Metric } from "./types";
 
 export type TrendMetricKey =
@@ -78,7 +79,7 @@ const columnOf = (key: string, unit: string | undefined, format: FormatKey) =>
 
 const CORE_DEFS = [
   { key: "recovery", group: "recovery", name: (lng) => i18n.t("metrics:label.recovery", { lng }), unit: "%", format: "int", colorBy: "band", direction: "up", href: "/recovery", column: "recovery_pct", pick: (r) => r.recovery?.value, provisional: (r) => !!r.recovery?.provisional },
-  { key: "strain", group: "activity", name: (lng) => i18n.t("trends:metric.strain", { lng }), unit: "", format: "decimal1", colorBy: "strain", direction: "neutral", href: "/strain", column: "strain_pct", pick: (r) => { const v = dayStrainOf(r.s1); return v == null ? null : Math.round(Math.max(0, Math.min(21, (v / 100) * 21)) * 10) / 10; }, partialToday: true },
+  { key: "strain", group: "activity", name: (lng) => i18n.t("trends:metric.strain", { lng }), unit: "", format: "decimal1", colorBy: "strain", direction: "neutral", href: "/strain", column: "strain_pct", pick: (r) => { const v = dayStrainOf(r.s1); return v == null ? null : roundLogStrain(v); }, partialToday: true },
   { key: "sleep", group: "recovery", name: (lng) => i18n.t("metrics:label.sleep", { lng }), unit: "%", format: "int", colorBy: "sleep", direction: "up", href: "/sleep", column: "sleep_performance_pct", pick: (r) => r.sleep?.performance },
   { key: "hours", group: "recovery", name: (lng) => i18n.t("metrics:label.hours", { lng }), format: "duration", colorBy: "sleep", direction: "up", href: "/sleep", column: "sleep_minutes", pick: (r) => r.sleep?.main?.asleepMin },
   { key: "consistency", group: "recovery", name: (lng) => i18n.t("metrics:label.consistency", { lng }), unit: "%", format: "int", colorBy: "sleep", direction: "up", href: "/sleep", column: "sleep_consistency_pct", pick: (r) => r.sleep?.consistency },

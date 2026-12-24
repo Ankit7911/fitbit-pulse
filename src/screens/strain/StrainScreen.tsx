@@ -9,6 +9,7 @@ import { DAY, formatDay, formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
 import { activityHref, parseDay, trendHref } from "@/lib/url"
 import { type QueryCtx, todayOf } from "@/queries/common"
+import { formatLogStrain } from "@/lib/strainScale"
 import { getStrain } from "@/queries/strain"
 import { getWeeklyTrends, type TrendViewKey } from "@/queries/trendView"
 import type { StrainVM } from "@/queries/types"
@@ -125,7 +126,7 @@ export function StrainScreen() {
 function TargetRow({ vm }: { vm: StrainVM }) {
   const { t: tr } = useTranslation("strain")
   const t = vm.target
-  const fmt = (x: number) => Math.max(0, Math.min(21, (x / 100) * 21)).toFixed(1)
+  const fmt = formatLogStrain
   const low = t.value ? fmt(t.value.low) : ""
   const high = t.value ? fmt(t.value.high) : ""
   const reason = t.value ? null : reasonCopy(t.reason, t.nightsLeft).short

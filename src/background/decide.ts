@@ -86,7 +86,19 @@ export const DEEP_LINK = {
 
 /** "Recovery ready": "78%: Ready for strain", the Home insight's words for the band rather than its colour. */
 const BAND_PHRASE = { green: "home:insights.recoveryGreen", yellow: "home:insights.recoveryYellow", red: "home:insights.recoveryRed" } as const;
-export const recoveryBody = (value: number) => i18n.t("notifications:recovery.body", { percent: Math.round(value), band: i18n.t(BAND_PHRASE[recoveryBand(Math.round(value))]) });
+export const recoveryBody = (value: number, briefing?: { sleepPct?: number | null; targetLow?: number | null; targetHigh?: number | null }) => {
+  const base = i18n.t("notifications:recovery.body", { percent: Math.round(value), band: i18n.t(BAND_PHRASE[recoveryBand(Math.round(value))]) });
+  if (!briefing) return base;
+  const parts = [base];
+  if (briefing.sleepPct != null && Number.isFinite(briefing.sleepPct)) {
+    parts.push(`Sleep ${Math.round(briefing.sleepPct)}%`);
+  }
+  if (briefing.targetLow != null && briefing.targetHigh != null) {
+    const toLog = (p: number) => Math.max(0, Math.min(21, (21 * Math.log1p(8 * (p / 100))) / Math.log1p(8 * 1.4))).toFixed(1);
+    parts.push(`Target ${toLog(briefing.targetLow)}–${toLog(briefing.targetHigh)}`);
+  }
+  return parts.join(" · ");
+};
 
 /** "38 hours" / "3 days", no Intl.PluralRules (Hermes). */
 export function sinceWords(seconds: number): string {

@@ -103,6 +103,16 @@ export function refreshAirBattery(every = READ_EVERY_MS): Promise<void> {
       const granted = (Platform.Version as number) < 31 || (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT));
       if (!granted || !hasAir()) return;
       await save({ ...saved, reading: saved?.reading ?? null, triedAt: now });
+      let resumeBleId: string | null = null;
+      try {
+        const { liveBle } = await import("./ble");
+        const snap = liveBle.getSnapshot();
+        if (snap.status === "live" && snap.device?.id) {
+          resumeBleId = snap.device.id;
+          await liveBle.disconnect();
+          await new Promise((res) => setTimeout(res, 1500));
+        }
+      } catch {}
       try {
         const r = await readBattery();
         const reading = { percent: r.percent, charging: r.charging ?? null, at: Date.now() };
@@ -112,6 +122,13 @@ export function refreshAirBattery(every = READ_EVERY_MS): Promise<void> {
         const code = (e as { code?: unknown })?.code;
         const reason = typeof code === "string" ? code : "unknown";
         if (!EXPECTED.has(reason)) void report("air.battery.failed", { reason }, { perVersion: true });
+      } finally {
+        if (resumeBleId) {
+          try {
+            const { liveBle } = await import("./ble");
+            void liveBle.connect(resumeBleId);
+          } catch {}
+        }
       }
     } catch {
       // Device status only: a failure leaves the header on the sync age.
