@@ -39,7 +39,7 @@ export type WidgetSnapshot = {
 // res/values-night, which scripts/widgets.test.ts keeps equal to LIGHT and DARK), so the widget draws the active theme's token.
 const SPEC: Record<WidgetKey, { unit: string; href: string; color: string; percent?: true; decimal?: true }> = {
   recovery: { unit: "%", href: "pulse://recovery", color: LIGHT["recovery-green"], percent: true },
-  strain: { unit: "%", href: "pulse://strain", color: LIGHT.strain, percent: true },
+  strain: { unit: "", href: "pulse://strain", color: LIGHT.strain, percent: true },
   sleep: { unit: "%", href: "pulse://sleep", color: LIGHT.sleep, percent: true },
   steps: { unit: "", href: "pulse://metric/steps", color: LIGHT.optimal },
   calories: { unit: "kcal", href: "pulse://metric/calories", color: LIGHT.warning },
@@ -55,11 +55,18 @@ const RECOVERY_COLOR = { green: LIGHT["recovery-green"], yellow: LIGHT["recovery
 export function widgetMetric(key: WidgetKey, metric: Metric<number>): WidgetMetric {
   const spec = SPEC[key];
   const value = metric.value !== null && Number.isFinite(metric.value) ? metric.value : null;
+  const display = value === null
+    ? "--"
+    : key === "strain"
+      ? Math.max(0, Math.min(21, (value / 100) * 21)).toFixed(1)
+      : key === "stress"
+        ? Math.max(0, Math.min(3, (value / 100) * 3)).toFixed(1)
+        : new Intl.NumberFormat(getLocale(), { maximumFractionDigits: spec.decimal ? 1 : 0 }).format(value);
   return {
     key,
     label: i18n.t(`widgets:labels.${key}`),
     value,
-    display: value === null ? "--" : new Intl.NumberFormat(getLocale(), { maximumFractionDigits: spec.decimal ? 1 : 0 }).format(value),
+    display,
     unit: spec.unit,
     reason: value === null ? reasonCopy(metric.reason, metric.nightsLeft).short : null,
     provisional: metric.provisional,

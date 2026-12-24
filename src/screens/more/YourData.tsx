@@ -5,8 +5,9 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Download } from "lucide-react-native";
+import { Download, Upload } from "lucide-react-native";
 import { type ExportFormat, type ExportKind, shareExport } from "@/actions/export";
+import { pickAndImportJournal } from "@/actions/journalImport";
 import { DAY, FORMATS, formatDay } from "@/lib/format";
 import { getYourData } from "@/queries/settings";
 import { queryCtx } from "@/state/app";
@@ -90,7 +91,7 @@ const BYTES_PER_MB = 1_000_000;
 
 export function YourDataScreen() {
   const { t } = useTranslation("more");
-  const { data } = useScreen(async (ctx) => ({ vm: await getYourData(ctx) }), ["yourData"]);
+  const { data, reload } = useScreen(async (ctx) => ({ vm: await getYourData(ctx) }), ["yourData"]);
   const [busy, setBusy] = useState<string | null>(null);
   if (!data) return <Loading />;
   const { vm } = data;
@@ -118,6 +119,29 @@ export function YourDataScreen() {
               <View className="mt-4 flex-row gap-2">
                 {link("journal", "csv")}
                 {link("journal", "json")}
+              </View>
+              <View className="mt-2">
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  disabled={busy !== null}
+                  accessibilityLabel="Import Journal JSON"
+                  onPress={async () => {
+                    haptic.tap();
+                    setBusy("journal-import");
+                    const r = await pickAndImportJournal(queryCtx());
+                    setBusy(null);
+                    if (!r.ok) {
+                      toast.error(r.error);
+                    } else if (r.data !== null) {
+                      toast.success(`Imported ${r.data} journal entries`);
+                      reload();
+                    }
+                  }}
+                >
+                  <Icon icon={Upload} size={20} tone="secondary-foreground" />
+                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "journal-import" ? "IMPORTING…" : "IMPORT JSON"}</Text>
+                </Button>
               </View>
             </SectionShell>
 

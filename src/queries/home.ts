@@ -161,11 +161,23 @@ const pct = (x: number) => `${Math.round(x)}%`;
 
 type DayScores = { recovery: Metric<number>; strain: Metric<number>; target: [number, number] | null };
 
-/** "Your daily outlook" / "Your day in review": a templated summary of the day's stored scores (spec §7.1 7a). */
+const toWhoopStrain = (pctVal: number) => Math.max(0, Math.min(21, (pctVal / 100) * 21)).toFixed(1);
+
+function mean7(rows: Map<string, DayRow>, day: string, pick: (r: DayRow) => number | null | undefined): number | null {
+  const vals: number[] = [];
+  for (let k = 1; k <= 7; k++) {
+    const r = rows.get(addDays(day, -k));
+    const v = r ? pick(r) : null;
+    if (v != null && Number.isFinite(v)) vals.push(v);
+  }
+  return vals.length >= 2 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}
+
+/** "Your daily outlook" / "Your day in review": a summary of the day's scores using WHOOP scales. */
 export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, isToday: boolean): HomeVM["outlook"] {
   const review = !isToday || localMinutes(ctx.now, ctx.timeZone) >= REVIEW_FROM_MIN;
   const rec = s.recovery.value;
-  const target = s.target ? `${Math.round(s.target[0])} - ${pct(s.target[1])}` : null;
+  const target = s.target ? `${toWhoopStrain(s.target[0])}–${toWhoopStrain(s.target[1])}` : null;
   const parts: string[] = [];
   if (!review) {
     if (rec != null) parts.push(i18n.t("home:outlook.recovery", { value: Math.round(rec), band: i18n.t(`home:outlook.band.${recoveryBand(rec)}`) }));
@@ -178,7 +190,7 @@ export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, 
     const tense = isToday ? "Is" : "Was";
     if (s.strain.value != null) {
       const key = `home:outlook.strain${tense}${target ? "Target" : ""}${n ? "Acts" : ""}` as const;
-      parts.push(i18n.t(key, { value: pct(s.strain.value), target: target ?? "", count: n }));
+      parts.push(i18n.t(key, { value: toWhoopStrain(s.strain.value), target: target ?? "", count: n }));
     }
     if (rec != null) parts.push(i18n.t(`home:outlook.recovery${tense}`, { value: Math.round(rec) }));
     const st = row?.stress;
@@ -190,21 +202,84 @@ export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, 
 
 const RECOVERY_TITLE = { green: "home:insights.recoveryGreen", yellow: "home:insights.recoveryYellow", red: "home:insights.recoveryRed" } as const;
 
-/** Today's coach cards from the same templates the detail screens use (Strain Coach, Recovery, Sleep). */
+/** Smart on-device coach cards comparing today's real vitals against your 7-day baseline. */
 function insightsOf(ctx: QueryCtx, rows: Map<string, DayRow>, row: DayRow | undefined, day: string, s: Pick<DayScores, "strain" | "target">): HomeVM["insights"] {
   const out: HomeVM["insights"] = [];
   const target = s.target ? { low: s.target[0], high: s.target[1] } : null;
-  const c = coach(s.strain, target, row);
-  if (c && target && s.strain.value != null) {
+  const hour = Math.floor(localMinutes(ctx.now, ctx.timeZone) / 60);
+
+  // 1. Strain insight on 0.0–21.0 scale
+  if (target && s.strain.value != null) {
     const v = s.strain.value;
     const red = row?.recovery?.value != null && row.recovery.value < 34;
+    const strainStr = toWhoopStrain(v);
+    const lowStr = toWhoopStrain(target.low);
+    const highStr = toWhoopStrain(target.high);
     const title = i18n.t(red ? "home:insights.keepLight" : v < target.low ? "home:insights.roomForMore" : v <= target.high ? "home:insights.optimal" : "home:insights.pastTarget");
-    out.push({ key: "strain", title, body: c, href: "/strain" });
+    let body: string;
+    if (red) {
+      body = `Strain is at ${strainStr} (target ${lowStr}–${highStr}). With low recovery today, prioritize mobility or easy zone 1–2 movement.`;
+    } else if (v < target.low) {
+      body = hour >= 19
+        ? `At ${strainStr} strain against a ${lowStr}–${highStr} target. It's late—no need to force extra load; wind down for tomorrow.`
+        : `At ${strainStr} strain, with room to build into your ${lowStr}–${highStr} target zone today.`;
+    } else if (v <= target.high) {
+      body = `Right in your optimal strain zone at ${strainStr} (target ${lowStr}–${highStr}). Maintain steady pacing or recover from here.`;
+    } else {
+      body = `You've pushed past your ${highStr} target to ${strainStr} strain. Plan extra sleep and hydration tonight to rebound well.`;
+    }
+    out.push({ key: "strain", title, body, href: "/strain" });
   }
+
+  // 2. Recovery insight with real 7-day HRV & RHR deltas
   const r = row?.recovery;
-  if (r?.value != null) out.push({ key: "recovery", title: i18n.t(RECOVERY_TITLE[recoveryBand(r.value)]), body: recoveryInsight(r.drivers), href: "/recovery" });
-  const sl = sleepInsight(rows, day, ctx.timeZone);
-  if (sl) out.push({ key: "sleep", title: i18n.t("home:insights.lastNight"), body: sl, href: "/sleep" });
+  if (r?.value != null) {
+    const rec = Math.round(r.value);
+    const avgRec = mean7(rows, day, (d) => d.recovery?.value);
+    const rhr = row?.rhr;
+    const avgRhr = mean7(rows, day, (d) => d.rhr);
+    const hrv = row?.metrics?.hrvMs;
+    const avgHrv = mean7(rows, day, (d) => d.metrics?.hrvMs);
+    const parts: string[] = [];
+    if (avgRec !== null) {
+      const dRec = Math.round(rec - avgRec);
+      parts.push(`Recovery is ${rec}% (${dRec >= 0 ? "+" : ""}${dRec}% vs 7-day avg).`);
+    } else {
+      parts.push(`Recovery is ${rec}%.`);
+    }
+    if (rhr != null && avgRhr !== null) {
+      const dRhr = Math.round(rhr - avgRhr);
+      if (dRhr <= -1) parts.push(`RHR dropped to ${Math.round(rhr)} bpm (${dRhr} vs avg) — strong recovery sign.`);
+      else if (dRhr >= 2) parts.push(`RHR is elevated at ${Math.round(rhr)} bpm (+${dRhr} vs avg).`);
+    }
+    if (hrv != null && avgHrv !== null) {
+      const dHrv = Math.round(hrv - avgHrv);
+      if (Math.abs(dHrv) >= 2) parts.push(`HRV is ${Math.round(hrv)} ms (${dHrv >= 0 ? "+" : ""}${dHrv} ms vs avg).`);
+    }
+    const body = parts.length > 1 ? parts.join(" ") : recoveryInsight(r.drivers);
+    out.push({ key: "recovery", title: i18n.t(RECOVERY_TITLE[recoveryBand(r.value)]), body, href: "/recovery" });
+  }
+
+  // 3. Sleep insight with real duration vs. need & 7-day average
+  const main = row?.sleep?.main;
+  const need = nightNeedMin(row?.sleep);
+  if (main && need) {
+    const diffMin = Math.round(main.asleepMin - need);
+    const avgSleep = mean7(rows, day, (d) => d.sleep?.main?.asleepMin);
+    const parts: string[] = [];
+    if (diffMin >= 15) parts.push(`You slept ${hmm(main.asleepMin)} — ${hmm(diffMin)} above your ${hmm(need)} need.`);
+    else if (diffMin <= -20) parts.push(`You slept ${hmm(main.asleepMin)}, leaving ${hmm(Math.abs(diffMin))} of sleep debt against your ${hmm(need)} need.`);
+    else parts.push(`You hit your sleep target with ${hmm(main.asleepMin)} asleep (need ${hmm(need)}).`);
+    if (avgSleep !== null) {
+      const dSleep = Math.round(main.asleepMin - avgSleep);
+      if (Math.abs(dSleep) >= 20) parts.push(`That's ${hmm(Math.abs(dSleep))} ${dSleep > 0 ? "more" : "less"} than your 7-day average.`);
+    }
+    out.push({ key: "sleep", title: i18n.t("home:insights.lastNight"), body: parts.join(" "), href: "/sleep" });
+  } else {
+    const sl = sleepInsight(rows, day, ctx.timeZone);
+    if (sl) out.push({ key: "sleep", title: i18n.t("home:insights.lastNight"), body: sl, href: "/sleep" });
+  }
+
   return out;
 }
 

@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react-native";
 import { BAND_WORD, DATA_COLORS, dialColor, recoveryBand, STRESS_COLOR, STRESS_WORD, stressLevel, type DataColor } from "@/lib/bands";
 import { dialAriaLabel, formatValue, type FormatKey, unitLabel } from "@/lib/format";
 import { reasonCopy, type MetricTag, type ReasonCode } from "@/lib/reasons";
-import { Wordmark } from "../brand";
+import { EcgMark } from "../brand";
 import { arcPath, polar } from "../charts/geometry";
 import { cn } from "../cn";
 import { Icon } from "../Icon";
@@ -93,18 +93,27 @@ function resolve(p: ScoreDialProps): Resolved {
         word: band ? { text: BAND_WORD[band], className: lg ? "text-foreground-secondary" : col.text } : undefined,
       };
     }
-    case "strain":
-      // Strain is a percent: the ring is full at 100 and stays full above it; the label keeps the real value.
-      return { label: p.label ?? i18n.t("ui:dial.strain"), max: 100, color: DATA_COLORS[dialColor("strain", p.value ?? 0)].css, unit: "%", text: formatValue("int", p.value) };
+    case "strain": {
+      // WHOOP 0.0–21.0 scale display; ring fill stays mapped to 0–100% progress.
+      const whoopStrain = p.value === null ? null : Math.max(0, Math.min(21, (p.value / 100) * 21));
+      return {
+        label: p.label ?? i18n.t("ui:dial.strain"),
+        max: 100,
+        color: DATA_COLORS[dialColor("strain", p.value ?? 0)].css,
+        text: whoopStrain === null ? "--" : whoopStrain.toFixed(1),
+      };
+    }
     case "sleep":
       return { label: p.label ?? i18n.t(lg ? "ui:dial.sleepPerformance" : "ui:dial.sleep"), max: 100, color: DATA_COLORS[dialColor("sleep", p.value ?? 0)].css, unit: "%", text: formatValue("int", p.value) };
     case "gauge": {
       const level = p.value === null ? null : stressLevel(p.value);
+      // WHOOP 0.0–3.0 stress scale display; needle position stays mapped to 0–100.
+      const whoopStress = p.value === null ? null : Math.max(0, Math.min(3, (p.value / 100) * 3));
       return {
         label: p.label ?? i18n.t("ui:dial.stress"),
         max: 100,
         color: "transparent",
-        text: formatValue("int", p.value),
+        text: whoopStress === null ? "--" : whoopStress.toFixed(1),
         word: level ? { text: STRESS_WORD[level], className: DATA_COLORS[STRESS_COLOR[level]].text } : undefined,
       };
     }
@@ -197,7 +206,7 @@ export function ScoreDial(props: ScoreDialProps) {
             <Path d={arcPath(rad, rad, trackR, ARC_FROM, ARC_FROM + ARC_SWEEP)} stroke={c["dial-track"]} strokeWidth={s.ring - 0.5} fill="none" />
             {target && <Path d={arcPath(rad, rad, trackR, sweepAt(target[0], 100), sweepAt(target[1], 100))} stroke={c["dial-target"]} strokeWidth={s.ring - 0.5} fill="none" />}
             {/* Fill layer: draws above the target band, so the band is covered once strain passes it. */}
-            {!loading && !empty && value > 0 && <Path d={arcPath(rad, rad, fillR, ARC_FROM, sweepAt(value, r.max))} stroke={css(r.color)} strokeWidth={s.ring} fill="none" />}
+            {!loading && !empty && value > 0 && <Path d={arcPath(rad, rad, fillR, ARC_FROM, sweepAt(value, r.max))} stroke={css(r.color)} strokeWidth={s.ring} strokeLinecap="round" fill="none" />}
             {/* Strain Target tick: one white tick across the ring, above the fill. */}
             {target &&
               (() => {
@@ -211,9 +220,8 @@ export function ScoreDial(props: ScoreDialProps) {
       {/* The hole: the square inside the stroke. One centred column whose type and gaps scale with the inner diameter. */}
       <View pointerEvents="none" className="absolute items-center justify-center" style={{ left: holeInset, right: holeInset, top: holeInset, bottom: holeInset }}>
         {lg && (!empty || loading) && !gauge && (
-          // The wordmark over the value (brand.md: never "PULSE" in a font); never under the brand minimum (h 15 px).
           <View style={{ marginBottom: 10 * cqi }}>
-            <Wordmark height={Math.max(15, 6.8 * cqi)} tone="foreground-secondary" />
+            <EcgMark height={Math.max(16, 8 * cqi)} tone="foreground-secondary" />
           </View>
         )}
         {loading ? (
@@ -252,8 +260,8 @@ export function ScoreDial(props: ScoreDialProps) {
       {gauge && lg && (
         <View pointerEvents="none" className="absolute inset-x-0" style={{ top: d * 0.79 }}>
           {/* Each label centred under its end of the arc. */}
-          <Text className="absolute -ml-4 w-8 text-center font-numeric text-xs font-medium tabular-nums text-muted-foreground" style={{ left: `${gEndPct}%` }}>0</Text>
-          <Text className="absolute -mr-4 w-8 text-center font-numeric text-xs font-medium tabular-nums text-muted-foreground" style={{ right: `${gEndPct}%` }}>100</Text>
+          <Text className="absolute -ml-4 w-8 text-center font-numeric text-xs font-medium tabular-nums text-muted-foreground" style={{ left: `${gEndPct}%` }}>0.0</Text>
+          <Text className="absolute -mr-4 w-8 text-center font-numeric text-xs font-medium tabular-nums text-muted-foreground" style={{ right: `${gEndPct}%` }}>3.0</Text>
         </View>
       )}
     </View>

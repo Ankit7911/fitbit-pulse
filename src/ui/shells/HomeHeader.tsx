@@ -117,7 +117,7 @@ export function HomeHeader({ rings, progress, right, streak }: { rings?: HeaderR
           <View className="flex-1 flex-row items-center justify-end">
             {/* Search, then the sync status; below 400 px the status drops its text so the date pill stays centred. */}
             <SearchButton />
-            {right ?? <SyncStatus hideText={lt400} />}
+            {right ?? <SyncStatus />}
           </View>
         </View>
         <Animated.View style={[row, { position: "absolute", left: 0, right: 0, top: HEADER_ROW, height: RING_ROW, flexDirection: "row", paddingHorizontal: 16 }]}>

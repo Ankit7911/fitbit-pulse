@@ -38,7 +38,7 @@ function MacroRing({ share, color, children }: { share: number | null; color: Da
     <View className="items-center justify-center" style={{ width: D, height: D }}>
       <Svg width={D} height={D} style={{ position: "absolute" }}>
         <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP)} stroke={c["dial-track"]} strokeWidth={STROKE} fill="none" />
-        {!!share && <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP * ringShare(share, 1))} stroke={css(DATA_COLORS[color].css)} strokeWidth={STROKE} fill="none" />}
+        {!!share && <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP * ringShare(share, 1))} stroke={css(DATA_COLORS[color].css)} strokeWidth={STROKE} strokeLinecap="round" fill="none" />}
       </Svg>
       <Text className={cn("font-numeric text-[17px] font-bold leading-5 tabular-nums", share === null && "text-muted-foreground")}>{children}</Text>
     </View>

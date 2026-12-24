@@ -27,7 +27,7 @@ export function MiniRing({ variant, value, fill = true }: { variant: MiniRingVar
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="size-[22px] shrink-0">
       <Svg width={D} height={D}>
         <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP)} stroke={c["dial-track"]} strokeWidth={3} fill="none" />
-        {shown > 0 && <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP * shown)} stroke={color} strokeWidth={3} fill="none" />}
+        {shown > 0 && <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP * shown)} stroke={color} strokeWidth={3} strokeLinecap="round" fill="none" />}
       </Svg>
     </View>
   );

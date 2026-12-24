@@ -71,7 +71,7 @@ export function healthMonitor(
     const value = latest ? (pick(latest) ?? null) : null;
     const given = ranges[key];
     if (given) {
-      const status: VitalStatus = value == null ? "no_data" : value < given.low ? "low" : value > given.high && key !== "hrv" ? "high" : "in_range";
+      const status: VitalStatus = value == null ? "no_data" : value < given.low && key !== "restingHr" ? "low" : value > given.high && key !== "hrv" ? "high" : "in_range";
       return { key, value, range: given, rangeSource: "google", status };
     }
     const state = foldHistory(prior.map((d) => pick(d) ?? null), cfg);
@@ -81,7 +81,8 @@ export function healthMonitor(
     // SpO2 is one-sided: never high, and low below the floor even inside the personal range.
     if (key === "spo2") [low, high] = [Math.max(low, c.spo2FloorPct), 100];
     // HRV is one-sided too: above the range is good recovery, not a flag (issue #112).
-    const status: VitalStatus = value == null ? "no_data" : value < low ? "low" : value > high && key !== "hrv" ? "high" : "in_range";
+    // Resting HR is also one-sided: below baseline is good cardiovascular recovery, not a warning.
+    const status: VitalStatus = value == null ? "no_data" : value < low && key !== "restingHr" ? "low" : value > high && key !== "hrv" ? "high" : "in_range";
     return { key, value, range: { low, high }, rangeSource: "pulse", status };
   });
   return {

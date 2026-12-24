@@ -223,8 +223,8 @@ function StrainDial({ view, target, paused }: { view: ReturnType<typeof activity
       <Svg width={d} height={d}>
         <Path d={arcPath(rad, rad, fillR, ARC_FROM, ARC_FROM + ARC_SWEEP)} stroke={c["dial-track"]} strokeWidth={ring - 0.5} fill="none" />
         {target && <Path d={arcPath(rad, rad, fillR, at(target[0]), at(target[1]))} stroke={c["dial-target"]} strokeWidth={ring - 0.5} fill="none" />}
-        {view.dayNow > 0 && <Path d={arcPath(rad, rad, fillR, ARC_FROM, at(view.dayNow))} stroke={c["muted-foreground"]} strokeOpacity={0.45} strokeWidth={ring} fill="none" />}
-        {view.activityStrain > 0 && <Path d={arcPath(rad, rad, fillR, ARC_FROM, at(view.activityStrain))} stroke={c.strain} strokeWidth={ring} fill="none" />}
+        {view.dayNow > 0 && <Path d={arcPath(rad, rad, fillR, ARC_FROM, at(view.dayNow))} stroke={c["muted-foreground"]} strokeOpacity={0.45} strokeWidth={ring} strokeLinecap="round" fill="none" />}
+        {view.activityStrain > 0 && <Path d={arcPath(rad, rad, fillR, ARC_FROM, at(view.activityStrain))} stroke={c.strain} strokeWidth={ring} strokeLinecap="round" fill="none" />}
         {tick && <Path d={arcPath(rad, rad, fillR, at(tick[0]), at(tick[0] + tick[1]))} stroke={c.foreground} strokeWidth={ring} fill="none" />}
       </Svg>
       {/* The owner on the ring where the day's Strain is: their photo or initials, else Pulse's mark. */}

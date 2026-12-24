@@ -64,8 +64,26 @@ export function Wordmark({ height = 16, weight = "bold", tone = "foreground" }: 
   const { c } = useTheme();
   const { d, width, height: h } = GLYPHS[weight];
   return (
-    <Svg viewBox={`0 0 ${width} ${h}`} width={(height * width) / h} height={height} accessibilityLabel="Pulse">
+    <Svg viewBox={`0 0 ${width} ${h}`} width={(height * width) / h} height={height} accessibilityLabel="Fitbit">
       <Path d={d} fill="none" stroke={c[tone]} strokeWidth={STROKE[weight]} strokeMiterlimit={8} />
+    </Svg>
+  );
+}
+
+/** Minimal ECG heartbeat pulse mark used inside large hero dials (matches the custom app icon). */
+export function EcgMark({ height = 18, tone = "foreground-secondary" }: { height?: number; tone?: TokenName }) {
+  const { c } = useTheme();
+  const width = (height * 48) / 22;
+  return (
+    <Svg viewBox="0 0 48 22" width={width} height={height} accessibilityLabel="Fitbit">
+      <Path
+        d="M2 12 H11 L15 7 L19 15 L23.5 2.5 L28 19.5 L31.5 12 H36 L39 9 L42 12 H46"
+        fill="none"
+        stroke={c[tone]}
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }

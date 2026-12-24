@@ -9,7 +9,7 @@ import { i18n } from "@/i18n/config";
 import { MAX_NOTES } from "@/coach/instructions";
 import { providerLabel, providerOf } from "@/coach/providers";
 import { useCoachSetup } from "@/coach/session";
-import { clearCaptured, deleteAllChats, forgetAllMemories, removeProvider, setAutoAnalysis, setConsent, setInstructions, setMemory } from "@/coach/storage";
+import { clearCaptured, deleteAllChats, forgetAllMemories, removeProvider, setAiDailyInsights, setAutoAnalysis, setConsent, setInstructions, setMemory } from "@/coach/storage";
 import { Card } from "@/ui/Card";
 import { Text } from "@/ui/Text";
 import { toast } from "@/ui/Toast";
@@ -112,6 +112,13 @@ export function CoachSettings() {
         <View className="gap-2">
           <Text className={GROUP_LABEL}>{t("settings.activities")}</Text>
           <SwitchRow rule={false} label={t("settings.analyze")} hint={t("settings.analyzeHint")} value={setup.autoAnalysis} onChange={(on) => void setAutoAnalysis(on).catch(failed)} />
+          <SwitchRow
+            rule
+            label="AI daily insights"
+            hint="Use your saved AI provider for a personalized daily summary on Home. When off, smart on-device insights are used."
+            value={setup.aiDailyInsights}
+            onChange={(on) => void setAiDailyInsights(on).catch(failed)}
+          />
         </View>
         <View className="gap-2">
           <Text className={GROUP_LABEL}>{t("settings.chats")}</Text>

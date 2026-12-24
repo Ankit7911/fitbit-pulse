@@ -19,6 +19,8 @@ import { Press } from "@/ui/Press";
 import { push } from "@/ui/navigate";
 import { DURATION } from "@/ui/motion";
 import { cn } from "@/ui/cn";
+import { getAiDailyInsight } from "@/coach/dailyInsight";
+import { useCoachSetup } from "@/coach/session";
 
 export type HomeInsightItem = { key: string; title: string; body: string; href: string };
 
@@ -50,7 +52,23 @@ export function HomeInsight({ day, items: all, className }: { day: string; items
   const { t } = useTranslation("home");
   const [dismissed, setDismissed] = useState<string[] | null>(null);
   const [heights, setHeights] = useState<number[]>([]);
+  const [aiItem, setAiItem] = useState<HomeInsightItem | null>(null);
+  const setup = useCoachSetup();
+  const aiEnabled = !!setup?.aiDailyInsights;
   const shadow = useCardStyle();
+  useEffect(() => {
+    let live = true;
+    if (!aiEnabled || all.length === 0) {
+      setAiItem(null);
+      return;
+    }
+    void getAiDailyInsight(day, all).then((res) => {
+      if (live) setAiItem(res);
+    });
+    return () => {
+      live = false;
+    };
+  }, [aiEnabled, day, all.length]);
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(DISMISSED_KEY)
@@ -63,7 +81,8 @@ export function HomeInsight({ day, items: all, className }: { day: string; items
       live = false;
     };
   }, [day]);
-  const items = dismissed ? all.filter((it) => !dismissed.includes(it.key)) : all;
+  const combined = aiItem ? [aiItem, ...all] : all;
+  const items = dismissed ? combined.filter((it) => !dismissed.includes(it.key)) : combined;
   const n = items.length;
   if (!n || dismissed === null) return null;
   const several = n > 1;

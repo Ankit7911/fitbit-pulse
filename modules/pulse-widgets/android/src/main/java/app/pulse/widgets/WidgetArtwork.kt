@@ -130,7 +130,7 @@ internal class WidgetArtwork(base: Context, night: Boolean) {
     c.drawArc(oval, -90f, 360f, false, stroke)
     val progress = metric?.optDouble("progress", Double.NaN) ?: Double.NaN
     if (valid && progress.isFinite() && progress > 0) {
-      stroke.color = dataColor(metric); stroke.strokeWidth = 6 * k
+      stroke.color = dataColor(metric); stroke.strokeWidth = 6 * k; stroke.strokeCap = Paint.Cap.ROUND
       c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
     }
     val hole = d - 16 * k

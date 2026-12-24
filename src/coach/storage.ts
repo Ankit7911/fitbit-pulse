@@ -18,6 +18,8 @@ export type CoachSetup = {
   consent: boolean;
   instructions: string | null;
   autoAnalysis: boolean;
+  /** Whether to generate a daily AI insight card on Home using the saved provider (off by default). */
+  aiDailyInsights: boolean;
   /** Whether the coach may remember facts from chats and use them in answers. */
   memory: boolean;
   /** The person's own server (provider "custom"): its OpenAI-compatible URL. */
@@ -26,7 +28,7 @@ export type CoachSetup = {
 
 const SETUP_KEY = "pulse.coach.setup";
 const API_KEY = "pulse.coach.apiKey";
-const EMPTY: CoachSetup = { provider: null, model: null, last4: null, consent: false, instructions: null, autoAnalysis: true, memory: true, baseUrl: null };
+const EMPTY: CoachSetup = { provider: null, model: null, last4: null, consent: false, instructions: null, autoAnalysis: true, aiDailyInsights: false, memory: true, baseUrl: null };
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((f) => f());
@@ -65,6 +67,8 @@ export const setConsent = (on: boolean) => patchSetup({ consent: on });
 export const setInstructions = (notes: string | null) => patchSetup({ instructions: notes?.trim() || null });
 
 export const setAutoAnalysis = (on: boolean) => patchSetup({ autoAnalysis: on });
+
+export const setAiDailyInsights = (on: boolean) => patchSetup({ aiDailyInsights: on });
 
 /** Whether the coach may remember facts from chats and fold them into answers. */
 export const setMemory = (on: boolean) => patchSetup({ memory: on });
