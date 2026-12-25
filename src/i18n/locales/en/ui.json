@@ -126,7 +126,7 @@
   "update": {
     "failed": "Couldn’t download the update. Try again, or get it from GitHub.",
     "available": "Update available",
-    "body": "Pulse {{version}} is out. Updating keeps your data.",
+    "body": "Fitbit {{version}} is out. Updating keeps your data.",
     "downloading": "Downloading… {{percent}}%",
     "toVersion": "Update to Pulse {{version}}",
     "update": "Update",

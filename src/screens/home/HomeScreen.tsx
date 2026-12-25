@@ -267,7 +267,6 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
         ),
         main: (
           <View>
-            <UpdateBanner />
             {placed.map(({ key, node }, i) => {
               // A module with its own heading (My Day, My Dashboard) or the week banner sits 32 px from the one above;
               // the cards that follow it read as part of it, 12 px apart, as when Home's order was fixed.
