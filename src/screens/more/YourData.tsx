@@ -105,6 +105,48 @@ export function YourDataScreen() {
         bodySkeleton={<LoadingPrimary />}
         primary={
           <View className="w-full gap-3">
+            <SectionShell variant="card" title="Backup" info={false}>
+              <Text className={BODY}>One file with your profile, journal, behaviours, and settings. Compatible with Pulse 1.1.0 backups. Health data comes back from Health Connect.</Text>
+              <View className="mt-4 flex-row gap-2">
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={busy !== null}
+                  accessibilityLabel="Export Full Backup"
+                  onPress={async () => {
+                    haptic.tap();
+                    setBusy("backup-export");
+                    const r = await shareFullBackup(queryCtx());
+                    setBusy(null);
+                    if (!r.ok) toast.error(r.error);
+                  }}
+                >
+                  <Icon icon={Download} size={20} tone="secondary-foreground" />
+                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "backup-export" ? "SAVING…" : "BACK UP"}</Text>
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={busy !== null}
+                  accessibilityLabel="Restore Full Backup"
+                  onPress={async () => {
+                    haptic.tap();
+                    setBusy("backup-restore");
+                    const r = await pickAndRestoreBackup(queryCtx());
+                    setBusy(null);
+                    if (!r.ok) toast.error(r.error);
+                    else if (r.data !== null) {
+                      toast.success(`Restored backup (${r.data} journal entries)`);
+                      reload();
+                    }
+                  }}
+                >
+                  <Icon icon={Upload} size={20} tone="secondary-foreground" />
+                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "backup-restore" ? "RESTORING…" : "RESTORE"}</Text>
+                </Button>
+              </View>
+            </SectionShell>
+
             <SectionShell variant="card" title={t("data.dailyScores")} info={false} aside={<Text className={`${CAPTION} tabular-nums`}>{t("data.days", { count: vm.days, formatted: FORMATS.grouped(vm.days) })}</Text>}>
               <Text className={BODY}>
                 {vm.first ? t("data.dailyBodySince", { date: formatDay(vm.first, DAY.full) }) : t("data.dailyBody")}
@@ -142,48 +184,6 @@ export function YourDataScreen() {
                 >
                   <Icon icon={Upload} size={20} tone="secondary-foreground" />
                   <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "journal-import" ? "IMPORTING…" : "IMPORT JSON"}</Text>
-                </Button>
-              </View>
-            </SectionShell>
-
-            <SectionShell variant="card" title="Full Backup" info={false}>
-              <Text className={BODY}>Save or restore your profile, custom behaviours, and entire journal history in one file.</Text>
-              <View className="mt-4 flex-row gap-2">
-                <Button
-                  variant="secondary"
-                  className="flex-1"
-                  disabled={busy !== null}
-                  accessibilityLabel="Export Full Backup"
-                  onPress={async () => {
-                    haptic.tap();
-                    setBusy("backup-export");
-                    const r = await shareFullBackup(queryCtx());
-                    setBusy(null);
-                    if (!r.ok) toast.error(r.error);
-                  }}
-                >
-                  <Icon icon={Download} size={20} tone="secondary-foreground" />
-                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "backup-export" ? "SAVING…" : "BACKUP"}</Text>
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="flex-1"
-                  disabled={busy !== null}
-                  accessibilityLabel="Restore Full Backup"
-                  onPress={async () => {
-                    haptic.tap();
-                    setBusy("backup-restore");
-                    const r = await pickAndRestoreBackup(queryCtx());
-                    setBusy(null);
-                    if (!r.ok) toast.error(r.error);
-                    else if (r.data !== null) {
-                      toast.success(`Restored backup (${r.data} journal entries)`);
-                      reload();
-                    }
-                  }}
-                >
-                  <Icon icon={Upload} size={20} tone="secondary-foreground" />
-                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{busy === "backup-restore" ? "RESTORING…" : "RESTORE"}</Text>
                 </Button>
               </View>
             </SectionShell>

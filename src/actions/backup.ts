@@ -1,22 +1,58 @@
-// Full backup & restore (profile, behaviours, and journal entries) in a single JSON file.
+// Full backup & restore compatible with Pulse 1.1.0 format AND legacy Fitbit backup format.
+// Single-pass JSON parsing (no double-parse lag) and supports both:
+//   - Pulse 1.1.0: { app: "pulse", kind: "backup", version, createdAt, profile, journal, tags, logs, workouts, coach, settings }
+//   - Legacy Fitbit: { version, exportedAt, profile, behaviours, entries }
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryCtx } from "@/queries/ctx";
 import { todayOf } from "@/queries/common";
-import { journalBehaviours, journalTable, toObjects } from "@/queries/settings";
 import type { ActionResult } from "./journal";
-import { importJournalJson } from "./journalImport";
 
-/** Creates a full JSON backup and opens the Android share sheet. */
+export const BACKUP_VERSION = 1;
+
+export const BACKUP_SETTINGS = [
+  "pulse.theme",
+  "pulse.language",
+  "pulse.goals",
+  "pulse.weeklyPlan",
+  "pulse.nutrition.targets",
+  "pulse.dashboard",
+  "pulse.home.layout",
+  "pulse.journal.hidden",
+  "pulse.background.settings",
+  "pulse.breathe.log",
+  "pulse.workout.log",
+  "pulse.breathe.haptics",
+  "pulse.workout.haptics",
+  "pulse.workout.hrAlert",
+  "pulse.telemetry",
+] as const;
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+
+/** Creates a Pulse 1.1.0-compatible JSON backup and opens the Android share sheet. */
 export async function shareFullBackup(ctx: QueryCtx): Promise<ActionResult> {
   try {
-    const [table, tags, profile] = await Promise.all([journalTable(ctx), journalBehaviours(ctx), ctx.store.getProfile()]);
+    const profile = await ctx.store.getProfile();
+    const journal = await ctx.store.allJournal();
+    const tags = await ctx.store.journalTags();
+    const rawSettings = await AsyncStorage.multiGet([...BACKUP_SETTINGS]).catch(() => [] as [string, string | null][]);
+    const settings = Object.fromEntries(rawSettings.flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
+
     const payload = {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      timeZone: ctx.timeZone,
-      profile,
-      behaviours: tags,
-      entries: toObjects(table),
+      app: "pulse",
+      kind: "backup",
+      version: BACKUP_VERSION,
+      createdAt: Date.now(),
+      profile: profile ? { ...profile, photo: null } : null,
+      journal,
+      tags,
+      logs: [],
+      workouts: [],
+      coach: { chats: [], memories: [] },
+      settings,
     };
+
     const name = `fitbit-backup-${todayOf(ctx)}.json`;
     const [{ File, Paths }, Sharing] = await Promise.all([import("expo-file-system"), import("expo-sharing")]);
     if (!(await Sharing.isAvailableAsync())) return { ok: false, error: "Sharing is unavailable on this device." };
@@ -30,7 +66,83 @@ export async function shareFullBackup(ctx: QueryCtx): Promise<ActionResult> {
   }
 }
 
-/** Picks and restores a full backup JSON file (profile + behaviours + journal entries). */
+/**
+ * Restores a backup JSON string (single parse pass) from either Pulse 1.1.0 format
+ * or the legacy Fitbit backup format. Returns the number of journal entries restored.
+ */
+export async function restoreBackupFromText(ctx: QueryCtx, text: string): Promise<ActionResult<number>> {
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!isObj(parsed)) return { ok: false, error: "Invalid backup file." };
+
+    // 1. Profile
+    if (isObj(parsed.profile)) {
+      await ctx.store.setProfile(parsed.profile as Parameters<typeof ctx.store.setProfile>[0]).catch(() => {});
+    }
+
+    // 2. Tags / behaviours (Pulse 1.1.0 uses `tags`, legacy uses `behaviours`)
+    const rawTags = arr(parsed.tags ?? parsed.behaviours);
+    for (const item of rawTags) {
+      if (!isObj(item)) continue;
+      const tag = typeof item.tag === "string" ? item.tag : null;
+      const label = typeof item.label === "string" ? item.label : tag;
+      if (!tag || !label) continue;
+      try {
+        await ctx.store.upsertJournalTag?.({
+          tag,
+          label,
+          group: typeof item.group === "string" ? item.group : "custom",
+          isDefault: Boolean(item.isDefault),
+          hidden: Boolean(item.hidden),
+        });
+      } catch {
+        // ignore duplicate/unsupported tag rows
+      }
+    }
+
+    // 3. Journal entries (Pulse 1.1.0 uses `journal`, legacy uses `entries`)
+    const rawEntries = arr(parsed.journal ?? parsed.entries);
+    let restored = 0;
+    const byDay = new Map<string, { tag: string; value: number }[]>();
+    for (const item of rawEntries) {
+      if (!isObj(item)) continue;
+      const day = typeof item.day === "string" ? item.day : null;
+      const tag = typeof item.tag === "string" ? item.tag : null;
+      const value = typeof item.value === "number" ? item.value : null;
+      if (!day || !tag || value === null) continue;
+      const list = byDay.get(day) ?? [];
+      list.push({ tag, value });
+      byDay.set(day, list);
+    }
+    for (const [day, items] of byDay) {
+      try {
+        await ctx.store.saveJournal(day, items);
+        restored += items.length;
+      } catch {
+        // continue restoring other days
+      }
+    }
+
+    // 4. Settings (Pulse 1.1.0 format)
+    if (isObj(parsed.settings)) {
+      const pairs: [string, string][] = [];
+      for (const k of BACKUP_SETTINGS) {
+        const v = parsed.settings[k];
+        if (typeof v === "string") pairs.push([k, v]);
+      }
+      if (pairs.length > 0) {
+        await AsyncStorage.multiSet(pairs).catch(() => {});
+      }
+    }
+
+    return { ok: true, data: restored };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { ok: false, error: `Could not restore backup: ${msg.slice(0, 100)}` };
+  }
+}
+
+/** Picks and restores a Pulse 1.1.0 or legacy Fitbit backup JSON file. */
 export async function pickAndRestoreBackup(ctx: QueryCtx): Promise<ActionResult<number | null>> {
   try {
     const { File, Paths } = await import("expo-file-system");
@@ -57,11 +169,7 @@ export async function pickAndRestoreBackup(ctx: QueryCtx): Promise<ActionResult<
       }
     }
 
-    const parsed = JSON.parse(text) as { profile?: unknown };
-    if (parsed && typeof parsed.profile === "object" && parsed.profile !== null) {
-      await ctx.store.setProfile(parsed.profile as Parameters<typeof ctx.store.setProfile>[0]).catch(() => {});
-    }
-    return await importJournalJson(ctx, text);
+    return await restoreBackupFromText(ctx, text);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (/cancel/i.test(msg)) return { ok: true, data: null };
