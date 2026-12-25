@@ -156,6 +156,7 @@ export type HomeVM = {
   weeklyTeaser: { period: string; start: string; end: string } | null;
   /** Morning outlook before 17:00 today, day in review after it and on past days (inferred I15); null with no data. */
   outlook: { kind: "outlook" | "review"; title: string; body: string } | null;
+  nutrition?: { kcal: number; protein: number; carbs: number; fat: number } | null;
   /** Today's coach cards (Strain Coach, Recovery, Sleep), in order; empty on past days. */
   insights: { key: "strain" | "recovery" | "sleep"; title: string; body: string; href: string }[];
   /** The 7 days ending on `day`: was a check-in logged. */

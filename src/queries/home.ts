@@ -141,6 +141,7 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
     phone: phoneDay(rows, day, isToday),
     weeklyTeaser,
     outlook: outlookOf(ctx, row, { recovery, strain, target }, isToday),
+    nutrition: nutritionOf(row),
     insights: isToday ? insightsOf(ctx, rows, row, day, { strain, target }) : [],
     journalWeek: journal,
     strainRecovery: Array.from({ length: 7 }, (_, k) => {
@@ -153,6 +154,17 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
       return { day: d, strain: scored ? e : null, recovery: finite(rec) ? rec : null };
     }),
   };
+}
+
+function nutritionOf(row: DayRow | undefined): HomeVM["nutrition"] {
+  const e = row?.extra;
+  if (!e) return null;
+  const kcal = finite(e.calories_in) ? Math.round(e.calories_in) : 0;
+  const protein = finite(e.protein) ? Math.round(e.protein) : 0;
+  const carbs = finite(e.carbs) ? Math.round(e.carbs) : 0;
+  const fat = finite(e.fat) ? Math.round(e.fat) : 0;
+  if (kcal <= 0 && protein <= 0 && carbs <= 0 && fat <= 0) return null;
+  return { kcal, protein, carbs, fat };
 }
 
 /** The reference app's banners switch from outlook to review at 17:00 (inferred, spec §12 I15). */
@@ -180,12 +192,15 @@ export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, 
   const rec = s.recovery.value;
   const target = s.target ? `${toWhoopStrain(s.target[0])}–${toWhoopStrain(s.target[1])}` : null;
   const parts: string[] = [];
+  const main = row?.sleep?.main;
+  const need = nightNeedMin(row?.sleep);
+  const nut = nutritionOf(row);
+
   if (!review) {
     if (rec != null) parts.push(i18n.t("home:outlook.recovery", { value: Math.round(rec), band: i18n.t(`home:outlook.band.${recoveryBand(rec)}`) }));
     if (target) parts.push(i18n.t("home:outlook.strainTarget", { target }));
-    const main = row?.sleep?.main;
-    const need = nightNeedMin(row?.sleep);
     if (main && need) parts.push(i18n.t("home:outlook.slept", { asleep: hmm(main.asleepMin), need: hmm(need) }));
+    if (nut) parts.push(`Nutrition so far: ${nut.kcal} kcal (${nut.protein}g protein, ${nut.carbs}g carbs, ${nut.fat}g fat).`);
   } else {
     const n = row?.activities.length ?? 0;
     const tense = isToday ? "Is" : "Was";
@@ -194,11 +209,19 @@ export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, 
       parts.push(i18n.t(key, { value: toWhoopStrain(s.strain.value), target: target ?? "", count: n }));
     }
     if (rec != null) parts.push(i18n.t(`home:outlook.recovery${tense}`, { value: Math.round(rec) }));
+    if (main && need) parts.push(i18n.t("home:outlook.slept", { asleep: hmm(main.asleepMin), need: hmm(need) }));
+    const hrv = row?.recovery?.inputs.hrv;
+    const rhr = row?.recovery?.inputs.rhr ?? row?.rhr;
+    if (hrv != null || rhr != null) {
+      const vitals = [hrv != null ? `HRV ${Math.round(hrv)} ms` : null, rhr != null ? `RHR ${Math.round(rhr)} bpm` : null].filter(Boolean).join(" · ");
+      parts.push(`Vitals: ${vitals}.`);
+    }
     const st = row?.stress;
     if (st && st.average != null) parts.push(i18n.t("home:outlook.highStress", { duration: hmm(st.highMin) }));
+    if (nut) parts.push(`Nutrition: ${nut.kcal} kcal · ${nut.protein}g protein · ${nut.carbs}g carbs · ${nut.fat}g fat.`);
   }
   if (!parts.length) return null;
-  return { kind: review ? "review" : "outlook", title: i18n.t(review ? "home:outlook.titleReview" : "home:outlook.titleOutlook"), body: parts.join(" ") };
+  return { kind: review ? "review" : "outlook", title: i18n.t(review ? "home:outlook.titleReview" : "home:outlook.titleOutlook"), body: parts.join("\n\n") };
 }
 
 const RECOVERY_TITLE = { green: "home:insights.recoveryGreen", yellow: "home:insights.recoveryYellow", red: "home:insights.recoveryRed" } as const;

@@ -128,10 +128,42 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     val oval = RectF(cx - r, cy - r, cx + r, cy + r)
     val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT; color = track; strokeWidth = 5.5f * k }
     c.drawArc(oval, -90f, 360f, false, stroke)
+    val tLow = metric?.optDouble("targetLow", Double.NaN) ?: Double.NaN
+    val tHigh = metric?.optDouble("targetHigh", Double.NaN) ?: Double.NaN
+    if (tLow.isFinite() && tHigh.isFinite() && tHigh >= tLow) {
+      val startDeg = -90f + 360f * (tLow.coerceIn(0.0, 100.0).toFloat() / 100f)
+      val sweepDeg = 360f * ((tHigh.coerceIn(0.0, 100.0) - tLow.coerceIn(0.0, 100.0)).toFloat() / 100f)
+      val rangeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.BUTT
+        color = 0xFFFFFFFF.toInt()
+        alpha = 70
+        strokeWidth = 5.5f * k
+      }
+      if (sweepDeg > 0f) c.drawArc(oval, startDeg, sweepDeg, false, rangeP)
+    }
     val progress = metric?.optDouble("progress", Double.NaN) ?: Double.NaN
     if (valid && progress.isFinite() && progress > 0) {
       stroke.color = dataColor(metric); stroke.strokeWidth = 6 * k; stroke.strokeCap = Paint.Cap.ROUND
       c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
+    }
+    if (tLow.isFinite()) {
+      val rad = Math.toRadians((-90.0 + 360.0 * (tLow.coerceIn(0.0, 100.0) / 100.0)))
+      val rIn = r - 4f * k
+      val rOut = r + 4f * k
+      val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = 0xFFFFFFFF.toInt()
+        strokeWidth = 2.2f * k
+      }
+      c.drawLine(
+        (cx + rIn * kotlin.math.cos(rad)).toFloat(),
+        (cy + rIn * kotlin.math.sin(rad)).toFloat(),
+        (cx + rOut * kotlin.math.cos(rad)).toFloat(),
+        (cy + rOut * kotlin.math.sin(rad)).toFloat(),
+        tickP,
+      )
     }
     val hole = d - 16 * k
     val valueP = paint(if (valid) fg else muted, hole * .34f, numericUnit, -.01f, scaled = false)

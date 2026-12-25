@@ -176,9 +176,25 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
     journal: <JournalWeek vm={vm} at={at} />,
     nutrition: (
       <SectionShell variant="card" title="Nutrition" info={false} href="/nutrition">
-        <Text className="text-[14px] leading-5 text-foreground-secondary">
-          View today&apos;s calories, macros, and meal log — tap to add or edit food.
-        </Text>
+        {vm.nutrition ? (
+          <View className="flex-row gap-2">
+            {[
+              { label: "Calories", value: `${vm.nutrition.kcal} kcal` },
+              { label: "Protein", value: `${vm.nutrition.protein}g` },
+              { label: "Carbs", value: `${vm.nutrition.carbs}g` },
+              { label: "Fat", value: `${vm.nutrition.fat}g` },
+            ].map((m) => (
+              <View key={m.label} className="flex-1 items-center rounded-xl bg-secondary py-2">
+                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{m.label}</Text>
+                <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">{m.value}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text className="text-[14px] leading-5 text-foreground-secondary">
+            No food logged today — tap to add or snap a meal.
+          </Text>
+        )}
       </SectionShell>
     ),
     energy: vm.energyBank.value && <EnergyCard eb={vm.energyBank.value} timeZone={timeZone} href={at("/health/energy")} />,
@@ -396,7 +412,7 @@ function MonitorAlert({ alert, href, day }: { alert: NonNullable<HomeVM["monitor
   const shadow = useCardStyle(ring(illness ? c["alert-ring"] : c["warning-ring"], { inset: false }));
   if (dismissed) return null;
   return (
-    <View accessibilityRole="alert" className={`${CARD_CLASS} flex-row gap-x-3 px-4 py-3`} style={shadow}>
+    <View accessibilityRole="alert" className={`${CARD_CLASS} mt-2 mb-4 flex-row gap-x-3 px-4 py-3`} style={shadow}>
       <CardFill />
       <View className="pt-px">
         <Icon icon={illness ? CircleAlert : TriangleAlert} size={20} tone={illness ? "recovery-red-text" : "warning-text"} strokeWidth={1.75} />

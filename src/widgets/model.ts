@@ -21,6 +21,8 @@ export type WidgetMetric = {
   href: string;
   color: string;
   progress: number | null;
+  targetLow?: number | null;
+  targetHigh?: number | null;
   /** Latest stored sample, in Unix seconds; never the sync time. */
   observedAt?: number | null;
   trend?: (number | null)[];
@@ -94,7 +96,15 @@ export function buildWidgetSnapshot(home: HomeVM, meta: Pick<WidgetSnapshot, "ti
     version: 1,
     day: home.day,
     ...meta,
-    metrics: WIDGET_KEYS.map((key) => key === "heart_rate" ? heartRateMetric(reading, meta.generatedAt) : widgetMetric(key, source[key])),
+    metrics: WIDGET_KEYS.map((key) => {
+      if (key === "heart_rate") return heartRateMetric(reading, meta.generatedAt);
+      const m = widgetMetric(key, source[key]);
+      if (key === "strain" && home.dials.strainTarget) {
+        m.targetLow = Math.max(0, Math.min(100, home.dials.strainTarget[0]));
+        m.targetHigh = Math.max(0, Math.min(100, home.dials.strainTarget[1]));
+      }
+      return m;
+    }),
     labels: {
       reading: i18n.t("widgets:state.reading"),
       oldReading: i18n.t("widgets:state.oldReading"),
