@@ -76,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          TAG="v1.1.${{ github.run_number }}"
           NOTES=$(git log -1 --pretty=%B | head -n 5)
           gh release create "$TAG" out/fitbit-pulse-arm64.apk \
             --title "Fitbit $TAG" \
