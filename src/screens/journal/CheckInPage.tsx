@@ -391,6 +391,7 @@ export function CheckInPage() {
                     onPress={() => {
                       haptic.select();
                       setMoodTags((prev) => (on ? prev.filter((x) => x !== chip) : [...prev, chip]));
+                      if (moodLevel === null) setMoodLevel(2);
                       setExtrasDirty(true);
                     }}
                     className="rounded-full px-3 py-1.5"

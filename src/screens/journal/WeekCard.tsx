@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { FORMATS, formatDay, unitLabel } from "@/lib/format";
@@ -7,7 +8,16 @@ import { Card } from "@/ui/Card";
 import { ColumnChart } from "@/ui/charts/ColumnChart";
 import { cn } from "@/ui/cn";
 import { CAPTION, LABEL } from "@/ui/metrics/primitives";
+import { Segmented } from "@/ui/Segmented";
 import { Text } from "@/ui/Text";
+
+type FoodMetric = "kcal" | "protein" | "carbs" | "fat";
+const FOOD_META: Record<FoodMetric, { label: string; unit: string }> = {
+  kcal: { label: "Calories", unit: "kcal" },
+  protein: { label: "Protein", unit: "g" },
+  carbs: { label: "Carbs", unit: "g" },
+  fat: { label: "Fat", unit: "g" },
+};
 
 const avg = (xs: (number | null)[]) => {
   const v = xs.filter((x): x is number => x !== null);
@@ -17,11 +27,12 @@ const avg = (xs: (number | null)[]) => {
 /** Journal's week beside the log: water and food for the seven days ending on the selected day, that day highlighted. */
 export function WeekCard({ week, day }: { week: WeekDay[]; day: string }) {
   const { t } = useTranslation("journal");
+  const [foodKey, setFoodKey] = useState<FoodMetric>("kcal");
   // Water in the person's units (src/lib/units.ts); the week's days come in ml.
   const water = quantity("ml");
   const rows = [
-    { key: "water" as const, title: t("kind.water"), unit: water.unit, shown: water.value },
-    { key: "kcal" as const, title: t("kind.food"), unit: "kcal", shown: (v: number) => v },
+    { key: "water" as const, title: t("kind.water"), unit: water.unit, shown: water.value, isFood: false },
+    { key: foodKey, title: `${t("kind.food")} · ${FOOD_META[foodKey].label}`, unit: FOOD_META[foodKey].unit, shown: (v: number) => Math.round(v), isFood: true },
   ];
   return (
     <Card className="gap-4 px-4">
@@ -34,7 +45,21 @@ export function WeekCard({ week, day }: { week: WeekDay[]; day: string }) {
         // A row with nothing logged in the 7 days is left out.
         if (a === null) return null;
         return (
-          <View key={r.key} accessibilityLabel={t("week.label", { title: r.title })} className="gap-1">
+          <View key={r.isFood ? "food" : r.key} accessibilityLabel={t("week.label", { title: r.title })} className="gap-2">
+            {r.isFood && (
+              <Segmented
+                label="Nutrition metric"
+                fill
+                value={foodKey}
+                onChange={setFoodKey}
+                options={[
+                  { value: "kcal", label: "Cals" },
+                  { value: "protein", label: "Protein" },
+                  { value: "carbs", label: "Carbs" },
+                  { value: "fat", label: "Fat" },
+                ]}
+              />
+            )}
             <View className="flex-row items-baseline justify-between gap-3">
               <Text accessibilityRole="header" className={LABEL}>
                 {r.title}

@@ -22,12 +22,12 @@ export async function syncMoodToStore(level: number, tags: string[], day: string
     moods.push(level <= 1 ? "FATIGUED" : level >= 3 ? "CONTENT" : "CALM");
   }
   const now = new Date();
-  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   await logEntry(actionCtx(), {
     kind: "mood",
     valence,
     moods,
-    at: `${day}T${hhmm}`,
+    ...(day < todayStr ? { at: `${day}T12:00` } : {}),
   }).catch(() => {});
   dataChanged();
 }

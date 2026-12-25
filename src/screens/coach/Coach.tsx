@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useChat } from "@ai-sdk/react";
 import type { CoachActivity } from "@/coach/activity";
 import type { UIMessage } from "ai";
-import { Activity, ArrowUp, Camera, Check, ChevronRight, Dumbbell, Mic, Moon, NotebookPen, Plus, RefreshCw, RotateCcw, Share2, Square, X, type LucideIcon } from "lucide-react-native";
+import { Activity, ArrowUp, Camera, Check, ChevronRight, Dumbbell, Mic, Moon, NotebookPen, Pencil, Plus, RefreshCw, RotateCcw, Share2, Square, X, type LucideIcon } from "lucide-react-native";
 import type { CoachSuggestion as CoreSuggestion } from "@/core/algorithms/coachSuggestions";
 import { plainText } from "@/coach/chats";
 import { failureText } from "@/coach/failure";
@@ -16,6 +16,7 @@ import { commitMoodLog, detectFoodLog, detectMoodLog, formatMoodSummary, type Pe
 import { estimateFood, type FoodEstimate } from "@/nutrition/estimate";
 import { takeMealPhoto } from "@/nutrition/photo";
 import { logFoods } from "@/actions/log";
+import type { Meal } from "@/queries/log";
 import { mealAt } from "@/screens/log/form";
 import { actionCtx, dataChanged } from "@/state/app";
 import { EcgMark } from "@/ui/brand";
@@ -249,23 +250,47 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
 
   const inputRef = useRef<TextInput>(null);
   const [pendingMood, setPendingMood] = useState<PendingMoodLog | null>(null);
-  const [pendingFood, setPendingFood] = useState<{ label: string; via: "photo" | "text"; estimate?: FoodEstimate } | null>(null);
+  const [pendingFood, setPendingFood] = useState<{ label: string; portion?: string; via: "photo" | "text"; meal: Meal; estimate?: FoodEstimate } | null>(null);
+  const [editingFood, setEditingFood] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editKcal, setEditKcal] = useState("");
+  const [editProtein, setEditProtein] = useState("");
+  const [editCarbs, setEditCarbs] = useState("");
+  const [editFat, setEditFat] = useState("");
   const [estimatingFood, setEstimatingFood] = useState(false);
   const [showLogMenu, setShowLogMenu] = useState(false);
 
-  const runFoodEstimate = async (label: string, via: "photo" | "text", inputArg: Parameters<typeof estimateFood>[1]) => {
+  const defaultMeal = (): Meal => {
+    const now = new Date();
+    return mealAt(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
+  };
+
+  const syncEditFields = (label: string, est?: FoodEstimate) => {
+    setEditName(label);
+    setEditKcal(est ? String(est.totals.kcal) : "");
+    setEditProtein(est ? String(est.totals.protein) : "");
+    setEditCarbs(est ? String(est.totals.carbs) : "");
+    setEditFat(est ? String(est.totals.fat) : "");
+  };
+
+  const runFoodEstimate = async (label: string, via: "photo" | "text", inputArg: Parameters<typeof estimateFood>[1], mealOverride?: Meal) => {
+    const meal = mealOverride ?? defaultMeal();
     setEstimatingFood(true);
-    setPendingFood({ label, via });
+    setEditingFood(false);
+    setPendingFood({ label, via, meal });
+    syncEditFields(label);
     try {
       const coach = await deviceModel();
       if (!coach) return;
       const res = await estimateFood(coach.model, inputArg);
       if (res.ok && res.estimate.foods.length > 0) {
         const names = res.estimate.foods.map((f) => f.name).join(", ");
-        setPendingFood({ label: names, via, estimate: res.estimate });
+        const portion = res.estimate.foods.map((f) => f.portion).filter(Boolean).join(", ");
+        setPendingFood({ label: names, portion: portion || undefined, via, meal, estimate: res.estimate });
+        syncEditFields(names, res.estimate);
       }
     } catch {
-      // Keep simple confirm bar linking to /food if estimation fails or no key
+      // Keep card open so user can Edit manually or tap Log
     } finally {
       setEstimatingFood(false);
     }
@@ -285,34 +310,51 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
   const savePendingFood = async () => {
     if (!pendingFood) return;
     const est = pendingFood.estimate;
-    if (!est || est.foods.length === 0) {
-      setPendingFood(null);
-      push("/food");
+    const numOr = (s: string, fallback: number) => {
+      const n = Number(s);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback;
+    };
+    const items =
+      editingFood || !est || est.foods.length === 0
+        ? [
+            {
+              name: (editName.trim() || pendingFood.label).slice(0, 80),
+              portion: pendingFood.portion || undefined,
+              kcal: numOr(editKcal, est?.totals.kcal ?? 0),
+              protein: numOr(editProtein, est?.totals.protein ?? 0),
+              carbs: numOr(editCarbs, est?.totals.carbs ?? 0),
+              fat: numOr(editFat, est?.totals.fat ?? 0),
+              fiber: est?.totals.fiber ?? 0,
+            },
+          ]
+        : est.foods.map((f) => ({
+            name: f.name,
+            portion: f.portion || undefined,
+            kcal: f.kcal,
+            protein: f.protein,
+            carbs: f.carbs,
+            fat: f.fat,
+            fiber: f.fiber,
+          }));
+    if (items[0]!.kcal <= 0 && !est) {
+      setEditingFood(true);
+      toast.success("Enter calories or tap Recalculate");
       return;
     }
-    const items = est.foods.map((f) => ({
-      name: f.name,
-      portion: f.portion || undefined,
-      kcal: f.kcal,
-      protein: f.protein,
-      carbs: f.carbs,
-      fat: f.fat,
-      fiber: f.fiber,
-    }));
-    const now = new Date();
-    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     const r = await logFoods(actionCtx(), {
-      meal: mealAt(hhmm),
+      meal: pendingFood.meal,
       via: pendingFood.via,
       items,
     }).catch(() => ({ ok: false as const }));
     setPendingFood(null);
+    setEditingFood(false);
     if (!r.ok) {
-      toast.error("Could not save meal — tap Edit to log manually.");
+      toast.error("Could not save meal — check values or try again.");
       return;
     }
+    const totalKcal = items.reduce((s, i) => s + i.kcal, 0);
     dataChanged();
-    toast.success(`Logged ${est.totals.kcal} kcal (${items.map((i) => i.name).join(", ")})`);
+    toast.success(`Logged ${totalKcal} kcal (${items.map((i) => i.name).join(", ")})`);
   };
 
   const send = (text: string) => {
@@ -426,57 +468,158 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
           </View>
         )}
         {pendingFood && (
-          <View className="mb-2 rounded-2xl border border-border bg-card px-3 py-2.5">
-            <View className="flex-row items-center gap-2">
+          <View className="mb-2 gap-3 rounded-2xl border border-border bg-card p-3.5">
+            <View className="flex-row items-start justify-between gap-2">
               <View className="min-w-0 flex-1">
-                <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                  {estimatingFood ? "Estimating meal…" : "Log Food"}
+                <Text className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  {estimatingFood ? "ESTIMATING NUTRITION…" : "NUTRITION INFO"}
                 </Text>
-                <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
+                <Text numberOfLines={2} className="mt-0.5 text-lg font-bold leading-6 text-foreground">
                   {pendingFood.label}
                 </Text>
-                {pendingFood.estimate && (
-                  <Text numberOfLines={1} className="mt-0.5 text-xs text-foreground-secondary tabular-nums">
-                    {pendingFood.estimate.totals.kcal} kcal · P {pendingFood.estimate.totals.protein}g · C {pendingFood.estimate.totals.carbs}g · F {pendingFood.estimate.totals.fat}g
-                  </Text>
-                )}
-                {pendingFood.estimate?.note && (
-                  <Text numberOfLines={2} className="mt-0.5 text-[11px] text-muted-foreground">
-                    {pendingFood.estimate.note}
+                {!!pendingFood.portion && (
+                  <Text numberOfLines={1} className="text-xs text-muted-foreground">
+                    Est. {pendingFood.portion}
                   </Text>
                 )}
               </View>
+              <View className="flex-row items-center gap-2">
+                {pendingFood.estimate && (
+                  <View className="flex-row items-baseline gap-1">
+                    <Text className="font-numeric text-2xl font-bold text-foreground tabular-nums">
+                      {editingFood && editKcal ? editKcal : pendingFood.estimate.totals.kcal}
+                    </Text>
+                    <Text className="text-xs font-medium text-muted-foreground">kcal</Text>
+                  </View>
+                )}
+                <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Dismiss food log" onPress={() => { setPendingFood(null); setEditingFood(false); }} className="p-1">
+                  <Icon icon={X} size={16} tone="muted-foreground" />
+                </Press>
+              </View>
+            </View>
+
+            {pendingFood.estimate && !editingFood && (
+              <View className="flex-row gap-2">
+                <View className="flex-1 items-center rounded-xl border border-[#6366f1]/30 bg-[#6366f1]/15 py-2">
+                  <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#818cf8]">PROTEIN</Text>
+                  <Text className="mt-0.5 font-numeric text-sm font-bold text-[#a5b4fc] tabular-nums">{pendingFood.estimate.totals.protein}g</Text>
+                </View>
+                <View className="flex-1 items-center rounded-xl border border-[#f59e0b]/30 bg-[#f59e0b]/15 py-2">
+                  <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#fbbf24]">CARBS</Text>
+                  <Text className="mt-0.5 font-numeric text-sm font-bold text-[#fde68a] tabular-nums">{pendingFood.estimate.totals.carbs}g</Text>
+                </View>
+                <View className="flex-1 items-center rounded-xl border border-[#ec4899]/30 bg-[#ec4899]/15 py-2">
+                  <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#f472b6]">FATS</Text>
+                  <Text className="mt-0.5 font-numeric text-sm font-bold text-[#fbcfe8] tabular-nums">{pendingFood.estimate.totals.fat}g</Text>
+                </View>
+              </View>
+            )}
+
+            {editingFood && (
+              <View className="gap-2 rounded-xl bg-secondary/60 p-2.5">
+                <View className="flex-row items-center gap-2">
+                  <TextInput
+                    value={editName}
+                    onChangeText={setEditName}
+                    placeholder="Food name"
+                    placeholderTextColor={c["muted-foreground"]}
+                    className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-foreground"
+                  />
+                  <Press
+                    activeScale={0.95}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      const q = editName.trim();
+                      if (q) void runFoodEstimate(q, "text", { text: q }, pendingFood.meal);
+                    }}
+                    className="rounded-lg bg-primary px-2.5 py-2"
+                  >
+                    <Text className="text-[11px] font-bold uppercase tracking-[0.06em] text-primary-foreground">Recalc</Text>
+                  </Press>
+                </View>
+                <View className="flex-row gap-1.5">
+                  {[
+                    { label: "kcal", val: editKcal, set: setEditKcal },
+                    { label: "Pro (g)", val: editProtein, set: setEditProtein },
+                    { label: "Carb (g)", val: editCarbs, set: setEditCarbs },
+                    { label: "Fat (g)", val: editFat, set: setEditFat },
+                  ].map((f) => (
+                    <View key={f.label} className="flex-1 gap-0.5">
+                      <Text className="text-[10px] font-semibold text-muted-foreground">{f.label}</Text>
+                      <TextInput
+                        value={f.val}
+                        onChangeText={f.set}
+                        keyboardType="numeric"
+                        className="rounded-lg border border-border bg-background px-2 py-1 text-center font-numeric text-xs font-semibold text-foreground"
+                      />
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            <View className="flex-row gap-1.5">
+              {(["BREAKFAST", "LUNCH", "DINNER", "SNACK"] as const).map((mKey) => {
+                const active = pendingFood.meal === mKey;
+                const label = mKey.charAt(0) + mKey.slice(1).toLowerCase();
+                return (
+                  <Press
+                    key={mKey}
+                    activeScale={0.96}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      haptic.select();
+                      setPendingFood((prev) => (prev ? { ...prev, meal: mKey } : prev));
+                    }}
+                    className="flex-1 items-center rounded-lg py-1.5"
+                    style={{ backgroundColor: active ? c.foreground : c["fill-pressed"] }}
+                  >
+                    <Text className="text-[11px] font-semibold" style={{ color: active ? c.background : c["muted-foreground"] }}>
+                      {label}
+                    </Text>
+                  </Press>
+                );
+              })}
+            </View>
+
+            {pendingFood.estimate?.note && !editingFood && (
+              <Text numberOfLines={2} className="text-center text-xs italic text-muted-foreground">
+                &ldquo;{pendingFood.estimate.note}&rdquo;
+              </Text>
+            )}
+
+            <View className="flex-row gap-2">
               <Press
-                activeScale={0.95}
+                activeScale={0.96}
                 accessibilityRole="button"
-                accessibilityLabel="Save food log"
+                accessibilityLabel="Edit food details"
+                onPress={() => {
+                  haptic.select();
+                  setEditingFood((v) => !v);
+                }}
+                className="flex-row items-center justify-center gap-1.5 rounded-xl bg-secondary px-4 py-2.5"
+              >
+                <Icon icon={Pencil} size={14} tone="secondary-foreground" />
+                <Text className="text-xs font-bold uppercase tracking-[0.06em] text-secondary-foreground">
+                  {editingFood ? "Done" : "Edit"}
+                </Text>
+              </Press>
+              <Press
+                activeScale={0.96}
+                accessibilityRole="button"
+                accessibilityLabel="Log this Meal"
                 onPress={() => {
                   haptic.tap();
                   void savePendingFood();
                 }}
-                className="flex-row items-center gap-1 rounded-lg px-3 py-1.5"
-                style={{ backgroundColor: c["answer-yes"] }}
+                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
+                style={{ backgroundColor: "#f97316" }}
               >
-                <Icon icon={Check} size={14} tone="on-color" />
-                <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: c["on-color"] }}>
-                  {pendingFood.estimate ? "Save" : "Log"}
+                <Icon icon={Check} size={15} tone="on-color" />
+                <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: "#ffffff" }}>
+                  Log this Meal
                 </Text>
-              </Press>
-              <Press
-                activeScale={0.95}
-                accessibilityRole="button"
-                accessibilityLabel="Edit food log"
-                onPress={() => {
-                  haptic.select();
-                  setPendingFood(null);
-                  push("/food");
-                }}
-                className="rounded-lg bg-secondary px-2.5 py-1.5"
-              >
-                <Text className="text-xs font-semibold text-secondary-foreground">Edit</Text>
-              </Press>
-              <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Dismiss food log" onPress={() => setPendingFood(null)} className="p-1">
-                <Icon icon={X} size={16} tone="muted-foreground" />
               </Press>
             </View>
           </View>
