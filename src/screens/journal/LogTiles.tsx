@@ -32,8 +32,17 @@ function tileValue(k: LogKind, vm: LogVM): { value: string; sub?: string } | nul
   switch (k) {
     case "water":
       return vm.water.total ? { value: quantityText(vm.water.total, "ml", "grouped") } : null;
-    case "food":
-      return vm.food.kcal ? { value: `${FORMATS.grouped(vm.food.kcal)} kcal` } : null;
+    case "food": {
+      if (!vm.food.kcal && vm.food.protein === null && vm.food.carbs === null) return null;
+      const parts = [
+        vm.food.protein !== null ? `P ${Math.round(vm.food.protein)}g` : null,
+        vm.food.carbs !== null ? `C ${Math.round(vm.food.carbs)}g` : null,
+      ].filter(Boolean);
+      return {
+        value: vm.food.kcal ? `${FORMATS.grouped(vm.food.kcal)} kcal` : parts.join(" · "),
+        sub: vm.food.kcal && parts.length > 0 ? parts.join(" · ") : undefined,
+      };
+    }
     case "weight": {
       const w = vm.body.latest;
       return w ? { value: quantityText(w.kg, "kg", "decimal1"), sub: w.day === vm.day ? undefined : formatDay(w.day, DAY.monthDay) } : null;
@@ -70,7 +79,7 @@ function Tile({ k, vm }: { k: LogKind; vm: LogVM }) {
       accessibilityRole="button"
       accessibilityLabel={t ? (t.sub ? tr("tiles.ariaDated", { label, value: t.value, date: t.sub, name }) : tr("tiles.aria", { label, value: t.value, name })) : tr("tiles.log", { name })}
       onPress={() => push(logHref(k, vm))}
-      className={`${CARD_CLASS} h-24 w-24 justify-between p-3`}
+      className={`${CARD_CLASS} h-24 w-28 justify-between p-3`}
       style={shadow}
     >
       <CardFill />
@@ -82,6 +91,11 @@ function Tile({ k, vm }: { k: LogKind; vm: LogVM }) {
         {t && (
           <Text numberOfLines={1} className="font-numeric text-[15px] font-bold leading-5 tabular-nums">
             {t.value}
+          </Text>
+        )}
+        {t?.sub && (
+          <Text numberOfLines={1} className="text-[10px] font-medium leading-3 text-muted-foreground tabular-nums">
+            {t.sub}
           </Text>
         )}
         <Text className="text-[13px] font-semibold leading-[18px]">{label}</Text>

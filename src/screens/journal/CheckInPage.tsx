@@ -42,6 +42,7 @@ import {
   saveMoodForDay,
   toggleScaleTag,
 } from "@/lib/journalExtras";
+import { syncMoodToStore } from "@/coach/logging";
 
 /** A behaviour with the question the check-in asks and its section, from the catalogue (src/lib/behaviors.ts). */
 type Tag = JournalTag & { question: string; section: JournalSection };
@@ -245,6 +246,7 @@ export function CheckInPage() {
       recordYesNoHistory(loaded.day, ynMap),
       Object.keys(scaleValues).length > 0 ? saveDayScaleEntries(loaded.day, scaleValues) : Promise.resolve(),
       moodLevel !== null ? saveMoodForDay(loaded.day, { level: moodLevel, tags: moodTags }) : Promise.resolve(),
+      moodLevel !== null ? syncMoodToStore(moodLevel, moodTags, loaded.day) : Promise.resolve(),
     ]).catch(() => undefined);
     setSaving(false);
     setExtrasDirty(false);

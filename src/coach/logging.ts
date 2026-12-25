@@ -1,6 +1,36 @@
 // Helpers for AI Coach universal logging (meals + moods).
 // Always produces a confirmable summary before saving so nothing gets mis-logged silently.
 import { MOOD_CHIPS, MOOD_LABELS, saveMoodForDay } from "@/lib/journalExtras";
+import { logEntry } from "@/actions/log";
+import { actionCtx, dataChanged } from "@/state/app";
+import type { Mood } from "@/queries/log";
+
+const CHIP_TO_MOOD: Record<string, Mood> = {
+  Relaxed: "CALM",
+  Joyful: "HAPPY",
+  Focused: "CONTENT",
+  Tired: "FATIGUED",
+  Stressed: "STRESSED",
+  Anxious: "ANXIOUS",
+  Irritable: "IRRITATED",
+};
+
+export async function syncMoodToStore(level: number, tags: string[], day: string): Promise<void> {
+  const valence = level <= 1 ? "UNPLEASANT" : level >= 3 ? "PLEASANT" : "BASELINE";
+  const moods: Mood[] = tags.map((t) => CHIP_TO_MOOD[t]).filter((m): m is Mood => !!m);
+  if (moods.length === 0) {
+    moods.push(level <= 1 ? "FATIGUED" : level >= 3 ? "CONTENT" : "CALM");
+  }
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  await logEntry(actionCtx(), {
+    kind: "mood",
+    valence,
+    moods,
+    at: `${day}T${hhmm}`,
+  }).catch(() => {});
+  dataChanged();
+}
 
 export type PendingFoodLog = {
   kind: "food";
@@ -57,7 +87,10 @@ export function detectMoodLog(text: string, day: string): PendingMoodLog | null 
 }
 
 export async function commitMoodLog(log: PendingMoodLog): Promise<void> {
-  await saveMoodForDay(log.day, { level: log.level, tags: log.tags });
+  await Promise.all([
+    saveMoodForDay(log.day, { level: log.level, tags: log.tags }),
+    syncMoodToStore(log.level, log.tags, log.day),
+  ]);
 }
 
 export function formatMoodSummary(log: PendingMoodLog): string {

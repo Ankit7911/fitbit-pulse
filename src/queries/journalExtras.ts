@@ -24,8 +24,8 @@ export type DayLogVM = {
   timeZone: string;
   /** The day's water: the synced roll-up plus what Pulse logged. */
   water: { total: number };
-  /** The day's calories, as the nutrition metrics count them; null when none. */
-  food: { kcal: number | null };
+  /** The day's calories, protein, and carbs, as the nutrition metrics count them; null when none. */
+  food: { kcal: number | null; protein: number | null; carbs: number | null };
   /** The latest weight on or before the day, within 90 days. */
   body: { latest: { kg: number; day: string } | null };
   /** The day's latest blood oxygen logged in Pulse, %. */
@@ -54,6 +54,7 @@ export async function getDayLog(day: string, ctx: QueryCtx): Promise<DayLogVM> {
     const water = waterOf(d);
     week.push({ day: d, water: water || null, kcal: dayTotals(values, rows, d).kcal });
   }
+  const todayFood = dayTotals(values, rows, day);
   const mine = rows
     .filter((e) => e.day === day)
     .sort((a, b) => a.ts - b.ts)
@@ -67,7 +68,7 @@ export async function getDayLog(day: string, ctx: QueryCtx): Promise<DayLogVM> {
     today: todayOf(ctx),
     timeZone,
     water: { total: waterOf(day) },
-    food: { kcal: week[6].kcal },
+    food: { kcal: todayFood.kcal, protein: todayFood.protein, carbs: todayFood.carbs },
     body: { latest: weight ? { kg: weight.weightKg!, day: weight.day } : null },
     spo2: spo2 ? (spo2.data as LogData["oxygen-saturation"]).pct : null,
     moods: of("moods"),
