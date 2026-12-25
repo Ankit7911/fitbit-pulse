@@ -424,7 +424,7 @@ export function CheckInPage() {
                           <Press
                             activeScale={0.95}
                             accessibilityRole="button"
-                            accessibilityLabel={isScale ? "Switch to Yes/No" : "Switch to 1-5 scale"}
+                            accessibilityLabel={isScale ? "Switch to Yes/No" : "Switch to slider"}
                             onPress={() => {
                               haptic.select();
                               void toggleScaleTag(t.tag).then((next) => setScaleTags(next));
@@ -433,7 +433,7 @@ export function CheckInPage() {
                             style={{ backgroundColor: isScale ? c["answer-yes"] : c["fill-pressed"] }}
                           >
                             <Text className="text-[11px] font-semibold" style={{ color: isScale ? c["on-color"] : c["muted-foreground"] }}>
-                              {isScale ? "1–5" : "Y/N"}
+                              {isScale ? "0–1" : "Y/N"}
                             </Text>
                           </Press>
                           {!isScale && (
@@ -444,31 +444,36 @@ export function CheckInPage() {
                           )}
                         </View>
                         {isScale && (
-                          <View className="flex-row gap-1 pb-3">
-                            {SCALE_LABELS.map((sLabel, idx) => {
-                              const on = sv === idx;
-                              return (
-                                <Press
-                                  key={sLabel}
-                                  activeScale={0.96}
-                                  accessibilityRole="radio"
-                                  accessibilityLabel={`${t.label} ${sLabel}`}
-                                  accessibilityState={{ selected: on }}
-                                  onPress={() => {
-                                    haptic.select();
-                                    setScaleValues((prev) => ({ ...prev, [t.tag]: idx }));
-                                    answer(t.tag, idx >= 2 ? 1 : 0);
-                                    setExtrasDirty(true);
-                                  }}
-                                  className="flex-1 items-center justify-center rounded-lg py-2"
-                                  style={{ backgroundColor: on ? c["answer-yes"] : c["fill-pressed"] }}
-                                >
-                                  <Text className="text-[10px] font-semibold" numberOfLines={1} style={{ color: on ? c["on-color"] : c.foreground }}>
-                                    {sLabel}
+                          <View className="pb-3 pt-1">
+                            <Slider
+                              label={t.question}
+                              valueText={sv === 1 ? "A lot (1)" : sv === 0.5 ? "Some (0.5)" : "No (0)"}
+                              min={0}
+                              max={1}
+                              step={0.5}
+                              value={sv ?? 0}
+                              onChange={(val) => {
+                                haptic.select();
+                                setScaleValues((prev) => ({ ...prev, [t.tag]: val }));
+                                answer(t.tag, val > 0 ? 1 : 0);
+                                setExtrasDirty(true);
+                              }}
+                            />
+                            <View className="flex-row justify-between px-0.5">
+                              {SCALE_LABELS.map((sLabel, idx) => {
+                                const target = idx * 0.5;
+                                const active = (sv ?? 0) === target;
+                                return (
+                                  <Text
+                                    key={sLabel}
+                                    className="text-[11px] font-semibold"
+                                    style={{ color: active ? c.foreground : c["muted-foreground"] }}
+                                  >
+                                    {sLabel} ({target})
                                   </Text>
-                                </Press>
-                              );
-                            })}
+                                );
+                              })}
+                            </View>
                           </View>
                         )}
                         {/* journal-12: a "yes" opens its follow-up; "--" until the slider moves. */}

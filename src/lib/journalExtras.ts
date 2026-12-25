@@ -4,7 +4,7 @@
 // - Smart Auto-Prefill (activates after >= 5 logged days using overall average/majority)
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export const SCALE_LABELS = ["Very Low", "Low", "Normal", "High", "Very High"] as const;
+export const SCALE_LABELS = ["No", "Some", "A lot"] as const;
 export const MOOD_LABELS = ["Awful", "Low", "Okay", "Good", "Great"] as const;
 export const MOOD_CHIPS = ["Relaxed", "Joyful", "Focused", "Tired", "Stressed", "Anxious", "Irritable"] as const;
 
@@ -122,7 +122,7 @@ export async function getSmartPrefills(excludeDay: string): Promise<{
   const scale: Record<string, number> = {};
   for (const [tag, { sum, count }] of Object.entries(scaleBuckets)) {
     if (count >= MIN_PREFILL_DAYS) {
-      scale[tag] = Math.max(0, Math.min(4, Math.round(sum / count)));
+      scale[tag] = Math.max(0, Math.min(1, Math.round((sum / count) * 2) / 2));
     }
   }
 
