@@ -88,6 +88,7 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-sharing",
+      "expo-speech-recognition",
       [
         "expo-build-properties",
         {

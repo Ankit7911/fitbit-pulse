@@ -244,6 +244,30 @@ export default function ReportScreen() {
               </SectionShell>,
             ]
           : []),
+        ...(vm.nutrition && vm.nutrition.days > 0
+          ? [
+              <SectionShell key="nutrition" variant="card" title="Nutrition">
+                <View className="gap-2">
+                  <Text className="text-xs text-muted-foreground">
+                    {vm.nutrition.days} day{vm.nutrition.days === 1 ? "" : "s"} logged
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                  {[
+                    { label: "Avg Calories", value: vm.nutrition.kcal != null ? `${vm.nutrition.kcal} kcal` : "—" },
+                    { label: "Avg Protein", value: vm.nutrition.protein != null ? `${vm.nutrition.protein} g` : "—" },
+                    { label: "Avg Carbs", value: vm.nutrition.carbs != null ? `${vm.nutrition.carbs} g` : "—" },
+                    { label: "Avg Fat", value: vm.nutrition.fat != null ? `${vm.nutrition.fat} g` : "—" },
+                  ].map((item) => (
+                    <View key={item.label} className="min-w-[46%] flex-1 rounded-xl bg-secondary px-3 py-2.5">
+                      <Text className="text-[11px] font-medium text-muted-foreground">{item.label}</Text>
+                      <Text className="mt-0.5 text-[16px] font-bold tabular-nums text-foreground">{item.value}</Text>
+                    </View>
+                  ))}
+                  </View>
+                </View>
+              </SectionShell>,
+            ]
+          : []),
         ...(vm.bestWorst
           ? [
               <SectionShell key="best" variant="card" title={t("page.bestWorst")} info={cardInfo("Best and worst day")}>

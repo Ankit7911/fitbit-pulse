@@ -149,6 +149,49 @@ export async function getReport(period: string, ctx: QueryCtx, targets: PlanTarg
             { label: "Worst day", day: r.worst.day, recovery: r.worst.recovery, strain: strainOf(r.worst.day) },
           ]
         : null,
+    nutrition: (() => {
+      let days = 0;
+      let kcalSum = 0;
+      let kcalN = 0;
+      let pSum = 0;
+      let pN = 0;
+      let cSum = 0;
+      let cN = 0;
+      let fSum = 0;
+      let fN = 0;
+      for (const row of rows.values()) {
+        if (row.day < r.start || row.day > r.end) continue;
+        const e = row.extra;
+        if (!e) continue;
+        const hasAny = (e.calories_in ?? 0) > 0 || (e.protein ?? 0) > 0 || (e.carbs ?? 0) > 0 || (e.fat ?? 0) > 0;
+        if (!hasAny) continue;
+        days++;
+        if (e.calories_in != null && e.calories_in > 0) {
+          kcalSum += e.calories_in;
+          kcalN++;
+        }
+        if (e.protein != null && e.protein > 0) {
+          pSum += e.protein;
+          pN++;
+        }
+        if (e.carbs != null && e.carbs > 0) {
+          cSum += e.carbs;
+          cN++;
+        }
+        if (e.fat != null && e.fat > 0) {
+          fSum += e.fat;
+          fN++;
+        }
+      }
+      if (days === 0) return null;
+      return {
+        days,
+        kcal: kcalN ? Math.round(kcalSum / kcalN) : null,
+        protein: pN ? Math.round(pSum / pN) : null,
+        carbs: cN ? Math.round(cSum / cN) : null,
+        fat: fN ? Math.round(fSum / fN) : null,
+      };
+    })(),
   };
 }
 

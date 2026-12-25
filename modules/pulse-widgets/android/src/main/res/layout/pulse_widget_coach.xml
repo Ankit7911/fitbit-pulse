@@ -6,20 +6,27 @@
   android:background="@drawable/pulse_widget_background"
   android:gravity="center_vertical"
   android:orientation="horizontal"
-  android:paddingHorizontal="14dp"
-  android:paddingVertical="10dp">
+  android:paddingHorizontal="16dp"
+  android:paddingVertical="12dp">
 
-  <ImageView
-    android:layout_width="28dp"
-    android:layout_height="20dp"
-    android:contentDescription="@string/pulse_widget_coach"
-    android:scaleType="fitCenter"
-    android:src="@drawable/pulse_widget_ecg_mark" />
+  <FrameLayout
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:background="@drawable/pulse_widget_coach_ring">
+
+    <ImageView
+      android:layout_width="22dp"
+      android:layout_height="16dp"
+      android:layout_gravity="center"
+      android:contentDescription="@string/pulse_widget_coach"
+      android:scaleType="fitCenter"
+      android:src="@drawable/pulse_widget_ecg_mark" />
+  </FrameLayout>
 
   <LinearLayout
     android:layout_width="0dp"
     android:layout_height="wrap_content"
-    android:layout_marginStart="10dp"
+    android:layout_marginStart="12dp"
     android:layout_weight="1"
     android:orientation="vertical">
 
@@ -28,11 +35,10 @@
       android:layout_height="wrap_content"
       android:ellipsize="end"
       android:maxLines="1"
-      android:text="AI COACH"
+      android:text="AI Coach"
       android:textColor="#FFFFFF"
-      android:textSize="12sp"
-      android:textStyle="bold"
-      android:letterSpacing="0.08" />
+      android:textSize="14sp"
+      android:textStyle="bold" />
 
     <TextView
       android:layout_width="wrap_content"
@@ -40,8 +46,8 @@
       android:layout_marginTop="2dp"
       android:ellipsize="end"
       android:maxLines="1"
-      android:text="Ask, snap meal, or log mood"
+      android:text="Ask or snap meal"
       android:textColor="#9AA4AD"
-      android:textSize="11sp" />
+      android:textSize="12sp" />
   </LinearLayout>
 </LinearLayout>

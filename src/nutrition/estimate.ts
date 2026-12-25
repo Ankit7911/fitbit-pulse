@@ -154,7 +154,7 @@ export const looksLikeRefusal = (text: string | undefined) =>
 
 // ── The request ─────────────────────────────────────────────────────────────
 
-export type EstimateInput = { image: { base64: string; mediaType: string } } | { text: string };
+export type EstimateInput = { image: { base64: string; mediaType: string }; caption?: string } | { text: string };
 
 /**
  * Why an estimate failed, each with its own sentence on screen (FoodPage): too slow, turned down, an answer that
@@ -170,8 +170,12 @@ export const TEXT_TIMEOUT_MS = 40_000;
 /** The user turn: the photo with one line asking for the estimate, or the description in quotes. */
 export function estimateMessage(input: EstimateInput): UserContent {
   if ("image" in input) {
+    const extra = input.caption?.trim().slice(0, MAX_DESCRIPTION);
+    const prompt = extra
+      ? `Estimate the nutrition of the food and drink in this photo. Person's note / portion details: """${extra}"""`
+      : "Estimate the nutrition of the food and drink in this photo.";
     return [
-      { type: "text", text: "Estimate the nutrition of the food and drink in this photo." },
+      { type: "text", text: prompt },
       { type: "file", mediaType: input.image.mediaType, data: input.image.base64 },
     ];
   }

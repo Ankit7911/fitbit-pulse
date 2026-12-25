@@ -7,6 +7,8 @@ import { TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Check, Pencil } from "lucide-react-native";
 import type { CoachOutputs } from "@/coach/tools";
+import { deviceModel } from "@/coach/session";
+import { estimateFood } from "@/nutrition/estimate";
 import { i18n } from "@/i18n/config";
 import { logFoods } from "@/actions/log";
 import type { Meal } from "@/queries/log";
@@ -110,6 +112,7 @@ function CoachFoodCard({ d }: { d: CoachOutputs["log_food"] }) {
   const [fat, setFat] = useState(String(d.fat));
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
 
   const numOr = (s: string, fb: number) => {
     const n = Number(s);
@@ -119,6 +122,34 @@ function CoachFoodCard({ d }: { d: CoachOutputs["log_food"] }) {
   const shownPro = numOr(protein, d.protein);
   const shownCarb = numOr(carbs, d.carbs);
   const shownFat = numOr(fat, d.fat);
+
+  const recalc = async () => {
+    const q = name.trim();
+    if (!q || recalculating || saving || saved) return;
+    haptic.tap();
+    setRecalculating(true);
+    try {
+      const coach = await deviceModel();
+      if (!coach) {
+        toast.error("AI model unavailable");
+        return;
+      }
+      const res = await estimateFood(coach.model, { text: q });
+      if (!res.ok || !res.estimate.foods.length) {
+        toast.error("Could not estimate nutrition");
+        return;
+      }
+      setKcal(String(Math.round(res.estimate.totals.kcal)));
+      setProtein(String(Math.round(res.estimate.totals.protein)));
+      setCarbs(String(Math.round(res.estimate.totals.carbs)));
+      setFat(String(Math.round(res.estimate.totals.fat)));
+      toast.success(`Updated macros for ${q}`);
+    } catch {
+      toast.error("Could not recalculate");
+    } finally {
+      setRecalculating(false);
+    }
+  };
 
   const save = async () => {
     if (saving || saved) return;
@@ -184,13 +215,23 @@ function CoachFoodCard({ d }: { d: CoachOutputs["log_food"] }) {
         </View>
       ) : (
         <View className="gap-2 rounded-xl bg-secondary p-2.5">
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="Food name"
-            placeholderTextColor={c["muted-foreground"]}
-            className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-foreground"
-          />
+          <View className="flex-row items-center gap-1.5">
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Food name"
+              placeholderTextColor={c["muted-foreground"]}
+              className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-foreground"
+            />
+            <Press
+              activeScale={0.96}
+              disabled={recalculating || !name.trim()}
+              onPress={recalc}
+              className={cn("rounded-lg border border-border bg-background px-2.5 py-1.5", (recalculating || !name.trim()) && "opacity-50")}
+            >
+              <Text className="text-xs font-semibold text-foreground">{recalculating ? "…" : "Recalc"}</Text>
+            </Press>
+          </View>
           <View className="flex-row gap-1.5">
             {[
               { label: "kcal", val: kcal, set: setKcal },

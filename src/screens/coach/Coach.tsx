@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { AccessibilityInfo, ScrollView, Share, TextInput, View } from "react-native";
+import { AccessibilityInfo, Image, ScrollView, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { useChat } from "@ai-sdk/react";
 import type { CoachActivity } from "@/coach/activity";
 import type { UIMessage } from "ai";
@@ -259,6 +260,41 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
   const [editFat, setEditFat] = useState("");
   const [estimatingFood, setEstimatingFood] = useState(false);
   const [showLogMenu, setShowLogMenu] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState<{ base64: string; mediaType: string } | null>(null);
+  const [photoCaption, setPhotoCaption] = useState("");
+  const [listening, setListening] = useState(false);
+  const speechBaseRef = useRef("");
+
+  useSpeechRecognitionEvent("result", (event) => {
+    const transcript = event.results[0]?.transcript?.trim();
+    if (!transcript) return;
+    setInput(speechBaseRef.current ? `${speechBaseRef.current} ${transcript}` : transcript);
+  });
+
+  useSpeechRecognitionEvent("end", () => {
+    setListening(false);
+  });
+
+  useSpeechRecognitionEvent("error", () => {
+    setListening(false);
+  });
+
+  const toggleMic = async () => {
+    haptic.select();
+    if (listening) {
+      ExpoSpeechRecognitionModule.stop();
+      setListening(false);
+      return;
+    }
+    const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    if (!perm.granted) {
+      toast.error("Microphone permission is needed for voice input.");
+      return;
+    }
+    speechBaseRef.current = input.trim();
+    setListening(true);
+    ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: true });
+  };
 
   const defaultMeal = (): Meal => {
     const now = new Date();
@@ -304,7 +340,8 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
       if (shot.reason === "denied") toast.error("Camera permission is needed to snap a meal.");
       return;
     }
-    await runFoodEstimate("Meal photo", "photo", { image: shot.photo });
+    setPendingPhoto(shot.photo);
+    setPhotoCaption("");
   };
 
   const savePendingFood = async () => {
@@ -616,6 +653,49 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             </View>
           </View>
         )}
+        {pendingPhoto && (
+          <View className="mb-2 flex-row items-center gap-2.5 rounded-2xl border border-border bg-card p-2.5">
+            <Image
+              source={{ uri: `data:${pendingPhoto.mediaType};base64,${pendingPhoto.base64}` }}
+              className="size-12 rounded-xl bg-secondary"
+            />
+            <TextInput
+              value={photoCaption}
+              onChangeText={setPhotoCaption}
+              placeholder="Add portion or dish details (optional)..."
+              placeholderTextColor={c["muted-foreground"]}
+              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+            />
+            <Press
+              activeScale={0.95}
+              accessibilityRole="button"
+              accessibilityLabel="Estimate meal"
+              onPress={() => {
+                haptic.tap();
+                const photo = pendingPhoto;
+                const cap = photoCaption.trim();
+                setPendingPhoto(null);
+                setPhotoCaption("");
+                void runFoodEstimate(cap || "Meal photo", "photo", { image: photo, caption: cap || undefined });
+              }}
+              className="rounded-xl bg-primary px-3 py-2"
+            >
+              <Text className="text-xs font-bold text-primary-foreground">Estimate</Text>
+            </Press>
+            <Press
+              activeScale={0.9}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel photo"
+              onPress={() => {
+                setPendingPhoto(null);
+                setPhotoCaption("");
+              }}
+              className="p-1"
+            >
+              <Icon icon={X} size={16} tone="muted-foreground" />
+            </Press>
+          </View>
+        )}
         {showLogMenu && (
           <View className="mb-2 flex-row gap-2">
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => void snapMeal()} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
@@ -657,15 +737,11 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
           <Press
             activeScale={0.94}
             accessibilityRole="button"
-            accessibilityLabel="Voice dictate meal or mood"
-            onPress={() => {
-              haptic.select();
-              inputRef.current?.focus();
-              toast.success("Tap your keyboard's mic icon to dictate a meal or mood");
-            }}
-            className="size-10 items-center justify-center rounded-full bg-secondary"
+            accessibilityLabel={listening ? "Stop voice input" : "Voice dictate meal or mood"}
+            onPress={() => void toggleMic()}
+            className={cn("size-10 items-center justify-center rounded-full", listening ? "bg-primary" : "bg-secondary")}
           >
-            <Icon icon={Mic} size={17} />
+            <Icon icon={listening ? Square : Mic} size={listening ? 13 : 17} tone={listening ? "primary-foreground" : undefined} />
           </Press>
           <TextInput
             ref={inputRef}

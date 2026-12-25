@@ -79,15 +79,17 @@ export const WEEKLY_REPORT_DAYS = 2;
 
 export const reportLink = (period: string) => `pulse://reports/${period}`;
 
+import { formatLogStrain } from "@/lib/strainScale";
+
 /** Strain as a whole percent: "42%". */
 const pct = (x: number) => `${Math.round(x)}%`;
 /** Monday = 0. */
 const isoDow = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
-/** Where the day's strain sits in its target, in the Strain Coach's range wording. */
+/** Where the day's strain sits in its target, on the 0.0–21.0 Strain scale. */
 export function strainBody(strain: number, target: { low: number; high: number }): string {
-  const range = `${Math.round(target.low)} - ${pct(target.high)}`;
-  return i18n.t(strain <= target.high ? "notifications:strainTarget.inside" : "notifications:strainTarget.past", { strain: pct(strain), range });
+  const range = `${formatLogStrain(target.low)}–${formatLogStrain(target.high)}`;
+  return i18n.t(strain <= target.high ? "notifications:strainTarget.inside" : "notifications:strainTarget.past", { strain: formatLogStrain(strain), range });
 }
 
 /** Home's monitor card as a notification: the illness signal, or the vitals out of range by name. */
@@ -106,12 +108,12 @@ export function monitorCopy(s: MonitorState): { title: string; body: string } {
   };
 }
 
-/** "Sep 28 - Oct 4: Recovery averaged 64%, Day Strain 42%." with what the week has. */
+/** "Sep 28 - Oct 4: Recovery averaged 64%, Day Strain 8.8." with what the week has. */
 export function reportBody(r: WeekReport): string {
   const range = rangeLabel(r.start, r.end);
   const parts = [
     r.averages.recovery != null ? i18n.t("notifications:report.recovery", { value: Math.round(r.averages.recovery) }) : null,
-    r.averages.strain != null ? i18n.t("notifications:report.strain", { value: pct(r.averages.strain) }) : null,
+    r.averages.strain != null ? i18n.t("notifications:report.strain", { value: formatLogStrain(r.averages.strain) }) : null,
   ].filter((p): p is string => p !== null);
   return parts.length ? i18n.t("notifications:report.withParts", { range, parts: parts.join(", ") }) : i18n.t("notifications:report.empty", { range });
 }

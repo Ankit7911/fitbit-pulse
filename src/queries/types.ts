@@ -535,6 +535,7 @@ export type ReportVM = {
   trainingBalance: Metric<{ status: "balanced" | "overreaching" | "undertrained"; word: string; acwr: number; line: string }>;
   topImpacts: DriverItem[];
   bestWorst: { label: "Best day" | "Worst day"; day: string; recovery: number; strain: number | null }[] | null;
+  nutrition?: { days: number; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null } | null;
 };
 
 // ── More and Settings ────────────────────────────────────────────────────────

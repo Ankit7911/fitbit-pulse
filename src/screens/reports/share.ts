@@ -81,6 +81,20 @@ export function reportShareText(vm: ReportPageVM): string {
     ),
     section(i18n.t("reports:share.changes"), [...p.improved.map((c) => `↑ ${c.label} ${c.text}`), ...p.declined.map((c) => `↓ ${c.label} ${c.text}`)]),
     section(i18n.t("reports:share.focus"), bullets(p.focus)),
+    vm.nutrition && vm.nutrition.days > 0
+      ? section(
+          "Nutrition",
+          bullets(
+            [
+              vm.nutrition.kcal != null ? `Avg Calories: ${vm.nutrition.kcal} kcal/day` : null,
+              vm.nutrition.protein != null ? `Avg Protein: ${vm.nutrition.protein} g/day` : null,
+              vm.nutrition.carbs != null ? `Avg Carbs: ${vm.nutrition.carbs} g/day` : null,
+              vm.nutrition.fat != null ? `Avg Fat: ${vm.nutrition.fat} g/day` : null,
+              `Days logged: ${vm.nutrition.days}`,
+            ].filter((x): x is string => x !== null),
+          ),
+        )
+      : null,
   ];
   return parts.filter((x): x is string => x !== null).join("\n\n");
 }

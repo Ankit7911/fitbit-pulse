@@ -271,23 +271,24 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
   /** The app's stat card: the label at the top, the value and unit (ValueUnit) at the foot, an honest-state caption under it. */
   private fun statCard(c: Canvas, rect: RectF, key: String, value: String, unit: String, label: String, caption: String, isLive: Boolean = false, liveBpm: Int = 0) {
     if (isLive) liveCard(c, rect) else card(c, rect)
-    val pad = min(12f, rect.height() * .16f).coerceAtLeast(7f)
+    val pad = min(12f, rect.height() * .16f).coerceAtLeast(8f)
     val accent = if (isLive) zoneColor(liveBpm) else secondary
     val labelP = labelPaint(if (isLive) accent else secondary, 9.5f)
     val captionP = if (isLive) paint(accent, 9.5f, labelFace, 0f) else captionPaint(9.5f)
     val labelH = lineHeight(labelP)
-    val captionH = if (caption.isBlank()) 0f else lineHeight(captionP)
+    val captionH = lineHeight(captionP)
+    val shortCaption = if (key == "heart_rate") caption.removePrefix("At ").removePrefix("at ").trim() else caption
     val left = rect.left + pad; val inner = rect.width() - 2 * pad
     var labelLeft = left
     if (key == "heart_rate") { heart(c, left, rect.top + pad + labelH / 2 - 5, 10f); labelLeft += 13 }
     line(c, label.uppercase(Locale.getDefault()), labelLeft, rect.top + pad + labelH / 2, inner - (labelLeft - left), labelP)
-    val room = rect.height() - 2 * pad - labelH - captionH
-    val size = min(30f, room * .95f).coerceAtLeast(10f)
+    val room = (rect.height() - 2 * pad - labelH - captionH - 2f).coerceAtLeast(10f)
+    val size = min(26f, room * .90f).coerceAtLeast(10f)
     val valueP = paint(if (value == "--") muted else fg, size, numeric, -.01f, scaled = false)
     val unitP = paint(if (isLive) accent else secondary, max(9f, size * .42f), numericUnit, scaled = false)
-    val baseline = rect.bottom - pad - captionH - (room - size * .72f).coerceAtLeast(0f) * .25f
+    val baseline = rect.bottom - pad - captionH - (room - size * .72f).coerceAtLeast(0f) * .35f
     valueUnit(c, value, unit, left, baseline, inner, valueP, unitP, center = false)
-    line(c, caption, left, rect.bottom - pad - captionH / 2, inner, captionP)
+    if (shortCaption.isNotBlank()) line(c, shortCaption, left, rect.bottom - pad - captionH / 2, inner, captionP)
   }
 
   /** Home's heart-rate card: title, the heart and bpm, when it was read; the 30 minutes before it on the right. */
