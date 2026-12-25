@@ -325,8 +325,8 @@ export function enginePlan(f: Fold, d: Day, s: EngineSleep, planner: ReturnType<
   return { ...planner, row, plan };
 }
 
-/** Day D's Daily Strain on the engine (a percent), or null without one. */
-export const engineStrain = (d: Day): number | null => d.s1.engine?.strain?.value ?? null;
+/** Day D's Daily Strain (Banister TRIMP + muscular load, a percent), or null without one. */
+export const engineStrain = (d: Day): number | null => d.s1.effort ?? d.s1.engine?.strain?.value ?? null;
 
 /**
  * Cardio Load for day D (strain-load.md § Cardio Load): the day's load is its workouts' TRIMP, ATL and CTL step from a

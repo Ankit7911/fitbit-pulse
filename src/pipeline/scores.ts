@@ -648,8 +648,8 @@ export function recordOutcomes(f: Fold, d: Day, rec: RecoveryRow, sleep: SleepRo
   f.reportRows.push({
     day,
     recovery: rec.value,
-    // Daily Strain on the Pulse engine, a percent.
-    strain: s1.engine?.strain?.value ?? null,
+    // Daily Strain (Banister TRIMP + muscular load), a percent.
+    strain: s1.effort ?? s1.engine?.strain?.value ?? null,
     sleepPerf: sleep.performance,
     sleepHours: main ? (main.asleepMin + d.naps.reduce((a, n) => a + n.asleepMin, 0)) / 60 : null,
     hrv: rec.inputs.hrv,

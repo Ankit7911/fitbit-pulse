@@ -5,6 +5,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryCtx } from "@/queries/ctx";
 import { todayOf } from "@/queries/common";
+import { rescore } from "@/state/app";
 import type { ActionResult } from "./journal";
 
 export const BACKUP_VERSION = 1;
@@ -129,6 +130,10 @@ export async function restoreBackupFromText(ctx: QueryCtx, text: string): Promis
         await AsyncStorage.multiSet(pairs).catch(() => {});
       }
     }
+
+    // 5. Force re-score so imported profile/data recalculates with current Option B Strain
+    await ctx.store.putCheckpoint(null).catch(() => {});
+    void rescore().catch(() => {});
 
     return { ok: true, data: restored };
   } catch (e) {

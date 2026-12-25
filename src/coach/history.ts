@@ -48,11 +48,11 @@ export async function coachHistory(messages: UIMessage[], model: LanguageModel, 
   const saved = messages.map((m) => ({ ...m }));
   const parsed = Summary.safeParse((saved[0]?.metadata as { coachSummary?: unknown } | undefined)?.coachSummary);
   let summary = parsed.success && parsed.data.count < saved.length && parsed.data.hash === fingerprint(saved.slice(0, parsed.data.count)) ? parsed.data : null;
-  if (saved.length - (summary?.count ?? 0) > 30) {
-    const count = saved.length - 20;
+  if (saved.length - (summary?.count ?? 0) > 16) {
+    const count = saved.length - 10;
     const transcript = saved
       .slice(summary?.count ?? 0, count)
-      .map((m) => `${m.role}: ${textOf(m).slice(0, 1500)}`)
+      .map((m) => `${m.role}: ${textOf(m).slice(0, 1200)}`)
       .join("\n");
     const first = saved.find((m) => m.role === "user");
     const t = withTimeout(20_000, abortSignal);
@@ -60,8 +60,8 @@ export async function coachHistory(messages: UIMessage[], model: LanguageModel, 
       const result = await generateText({
         model,
         instructions: texts("summary_instructions"),
-        prompt: `Earlier summary:\n${summary?.text ?? "None"}\nFirst user message:\n${first ? textOf(first).slice(0, 1500) : "None"}\nNewly archived turns:\n${transcript.slice(-30_000)}`,
-        maxOutputTokens: 600,
+        prompt: `Earlier summary:\n${summary?.text ?? "None"}\nFirst user message:\n${first ? textOf(first).slice(0, 1200) : "None"}\nNewly archived turns:\n${transcript.slice(-20_000)}`,
+        maxOutputTokens: 300,
         maxRetries: 0,
         abortSignal: t.signal,
       });

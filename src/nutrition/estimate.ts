@@ -239,8 +239,8 @@ export async function estimateFood(model: LanguageModel, input: EstimateInput, o
       instructions: ESTIMATE_INSTRUCTIONS,
       messages: [{ role: "user", content: estimateMessage(input) }],
       output: Output.object({ name: "food_estimate", description: "The foods found and their nutrients", schema: FoodEstimateSchema }),
-      maxOutputTokens: 8000,
-      maxRetries: opts.maxRetries ?? 1,
+      maxOutputTokens: 1200,
+      maxRetries: opts.maxRetries ?? 0,
       abortSignal: ctl.signal,
     });
     return readAnswer(() => result.output, result.text, result.finishReason);

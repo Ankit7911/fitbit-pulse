@@ -204,10 +204,10 @@ export const maybe = (v: number | null | undefined, reason: ReasonCode, provisio
 /** Why strain-type (HR) data is missing. */
 export const hrReason = (s1: Stage1Day | null): ReasonCode => (!s1 || s1.hrCount === 0 ? "band_not_worn" : "insufficient_hr_data");
 
-/** Daily Strain, a percent (the Pulse engine, stage 1's `engine.strain`); null on a day without one. */
-export const dayStrainOf = (s1: Stage1Day | null | undefined): number | null => s1?.engine?.strain?.value ?? null;
-/** A workout's strain, a percent; null without one. */
-export const activityStrainOf = (a: Stage1Activity | null | undefined): number | null => a?.engine?.strain ?? null;
+/** Daily Strain, a percent (Banister TRIMP + muscular load, stage 1's `effort`); falls back to `engine.strain`. */
+export const dayStrainOf = (s1: Stage1Day | null | undefined): number | null => s1?.effort ?? s1?.engine?.strain?.value ?? null;
+/** A workout's strain, a percent (Banister TRIMP + muscular load); falls back to `engine.strain`. */
+export const activityStrainOf = (a: Stage1Activity | null | undefined): number | null => a?.effort ?? a?.engine?.strain ?? null;
 export const ms = (s: number) => s * 1000;
 
 export function meanSd(xs: (number | null | undefined)[]) {

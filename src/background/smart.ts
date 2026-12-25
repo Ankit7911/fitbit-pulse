@@ -44,7 +44,7 @@ export function monitorBefore(rows: readonly ScoreRow[], today: string): Monitor
 export function strainOf(row: ScoreRow | null | undefined): { strain: number | null; target: { low: number; high: number } | null } {
   const t = row?.strain_target;
   return {
-    strain: row?.strain?.engine?.strain?.value ?? null,
+    strain: row?.strain?.effort ?? row?.strain?.engine?.strain?.value ?? null,
     target: t && t.reason === null ? { low: t.low, high: t.high } : null,
   };
 }

@@ -111,7 +111,7 @@ export async function buildNutritionContext(store: Store, timeZone: string, now 
 
   const todayRow = rows.find((r) => r.day === today);
   const recovery = todayRow?.recovery?.value ?? null;
-  const strainRaw = todayRow?.strain?.engine?.strain?.value ?? null;
+  const strainRaw = todayRow?.strain?.effort ?? todayRow?.strain?.engine?.strain?.value ?? null;
   const strainDisplay = strainRaw != null ? formatLogStrain(strainRaw) : null;
   const memories = activeMemories(memRows, today).slice(0, 6).map((m) => m.text);
 
@@ -194,6 +194,8 @@ export async function composeNutritionNudge(
       const { text } = await generateText({
         model: coach.model,
         prompt,
+        maxOutputTokens: 90,
+        maxRetries: 0,
         abortSignal: ac.signal,
       });
       const clean = text.trim().replace(/^["']|["']$/g, "").slice(0, 180);

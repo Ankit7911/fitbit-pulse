@@ -94,7 +94,7 @@ import type { LoadStatus } from "@/core/engine/strain";
  * 37: Pulse Age carries Fitbit's latest VO2 max from the last 90 days when its 28 days have none (issue #119).
  * 38: keep measured SpO2 in Health Monitor (#126).
  */
-export const SCORING_VERSION = 38;
+export const SCORING_VERSION = 39;
 
 export type PipelineOptions = {
   timeZone: string;

@@ -128,7 +128,8 @@ async function turn(deps: CoachDeps, chatId: string, messages: UIMessage[], abor
     instructions: coachInstructions(ctx, texts, m.instructions, (await deps.memories?.()) ?? undefined) + (activity ? "\nThis conversation was opened for the selected activity supplied as data. Analyze that exact session, not a list or a different session, unless the user asks for another date or comparison. Sleep dates are wake-up dates; a nap is its own session, not the main night's sleep. If data is unavailable, say so." : ""),
     messages: history.modelMessages,
     tools,
-    stopWhen: isStepCount(6),
+    maxOutputTokens: 700,
+    stopWhen: isStepCount(4),
     abortSignal,
   });
   return toUIMessageStream({
@@ -143,7 +144,7 @@ async function turn(deps: CoachDeps, chatId: string, messages: UIMessage[], abor
         .map((part) => part.text)
         .join("")
         .trim();
-      if (text) deps.remember?.(chatId, text, m.model, m.provider);
+      if (text && text.length >= 15) deps.remember?.(chatId, text, m.model, m.provider);
     },
     // A code plus the HTTP status, never the provider's text: its body can echo the request.
     onError: (e) => {
