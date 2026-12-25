@@ -334,7 +334,10 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     }
     const mood = detectMoodLog(t, today);
     if (mood) setPendingMood(mood);
-    const food = detectFoodLog(t);
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+    const lastText = lastAssistant ? plainText(lastAssistant) : "";
+    const askedAboutFood = /\b(what you had|what did you eat|what you ate|breakfast|lunch|dinner|snack|meal|food)\b/i.test(lastText);
+    const food = detectFoodLog(t) ?? (!mood && askedAboutFood && t.length >= 2 && t.length <= 80 && !/\?$/.test(t) ? { label: t } : null);
     if (food) void runFoodEstimate(food.label, "text", { text: food.label });
     void sendMessage({ text: t, ...(activity && { metadata: { activity } }) });
   };
