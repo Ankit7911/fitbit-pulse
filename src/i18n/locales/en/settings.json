@@ -43,7 +43,7 @@
     "isOut": "{{version}} is out",
     "checking": "Checking…",
     "checkNow": "Check now",
-    "latest": "Pulse {{version}} is the latest version.",
+    "latest": "Fitbit {{version}} is the latest version.",
     "group": "App",
     "notificationsLink": "Notifications & background",
     "bpGuideline": "Blood pressure categories",

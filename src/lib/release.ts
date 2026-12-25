@@ -22,9 +22,13 @@ export function parseRelease(json: unknown): Release | null {
   const apks: Record<string, string> = {};
   for (const a of Array.isArray(r.assets) ? (r.assets as GithubAsset[]) : []) {
     if (typeof a.name !== "string" || typeof a.browser_download_url !== "string") continue;
-    // pulse-mobile-<version>-<suffix>.apk (scripts/github-release.sh).
+    // pulse-mobile-<version>-<suffix>.apk or fitbit-pulse-<suffix>.apk
     const prefix = `pulse-mobile-${version}-`;
-    if (a.name.startsWith(prefix) && a.name.endsWith(".apk")) apks[a.name.slice(prefix.length, -".apk".length)] = a.browser_download_url;
+    if (a.name.startsWith(prefix) && a.name.endsWith(".apk")) {
+      apks[a.name.slice(prefix.length, -".apk".length)] = a.browser_download_url;
+    } else if (a.name.startsWith("fitbit-pulse-") && a.name.endsWith(".apk")) {
+      apks[a.name.slice("fitbit-pulse-".length, -".apk".length)] = a.browser_download_url;
+    }
   }
   return { version, page: r.html_url, apks };
 }
