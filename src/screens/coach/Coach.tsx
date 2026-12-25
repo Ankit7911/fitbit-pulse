@@ -5,16 +5,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useChat } from "@ai-sdk/react";
 import type { CoachActivity } from "@/coach/activity";
 import type { UIMessage } from "ai";
-import { Activity, ArrowUp, ChevronRight, Dumbbell, Moon, NotebookPen, RefreshCw, RotateCcw, Share2, Square, X, type LucideIcon } from "lucide-react-native";
+import { Activity, ArrowUp, Check, ChevronRight, Dumbbell, Moon, NotebookPen, Plus, RefreshCw, RotateCcw, Share2, Square, X, type LucideIcon } from "lucide-react-native";
 import type { CoachSuggestion as CoreSuggestion } from "@/core/algorithms/coachSuggestions";
 import { plainText } from "@/coach/chats";
 import { failureText } from "@/coach/failure";
 import { i18n } from "@/i18n/config";
 import { deviceTransport, useLastCaptured } from "@/coach/session";
 import { clearCaptured, forgetMemories } from "@/coach/storage";
+import { commitMoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
 import { EcgMark } from "@/ui/brand";
 import { cn } from "@/ui/cn";
 import { Gradient } from "@/ui/Gradient";
+import { haptic } from "@/ui/haptics";
 import { Icon } from "@/ui/Icon";
 import { useKeyboardInset } from "@/ui/keyboard";
 import { Press } from "@/ui/Press";
@@ -240,11 +242,17 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
   }, [messages.length, status]);
 
+  const [pendingMood, setPendingMood] = useState<PendingMoodLog | null>(null);
+  const [showLogMenu, setShowLogMenu] = useState(false);
+
   const send = (text: string) => {
     const t = text.trim();
     if (!t || busy) return;
     setError(null);
     setInput("");
+    setShowLogMenu(false);
+    const mood = detectMoodLog(t, today);
+    if (mood) setPendingMood(mood);
     void sendMessage({ text: t, ...(activity && { metadata: { activity } }) });
   };
   // An at-once question (`?brief=1`, `?send=1`) is asked once.
@@ -304,7 +312,59 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             onDismiss={clearCaptured}
           />
         )}
+        {pendingMood && (
+          <View className="mb-2 flex-row items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2.5">
+            <View className="min-w-0 flex-1">
+              <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Log Mood</Text>
+              <Text numberOfLines={1} className="text-sm font-semibold text-foreground">{formatMoodSummary(pendingMood)}</Text>
+            </View>
+            <Press
+              activeScale={0.95}
+              accessibilityRole="button"
+              accessibilityLabel="Save mood log"
+              onPress={() => {
+                haptic.tap();
+                const current = pendingMood;
+                setPendingMood(null);
+                void commitMoodLog(current).then(() => toast.success(`Mood logged: ${formatMoodSummary(current)}`));
+              }}
+              className="flex-row items-center gap-1 rounded-lg px-3 py-1.5"
+              style={{ backgroundColor: c["answer-yes"] }}
+            >
+              <Icon icon={Check} size={14} tone="on-color" />
+              <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: c["on-color"] }}>Save</Text>
+            </Press>
+            <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Dismiss mood log" onPress={() => setPendingMood(null)} className="p-1">
+              <Icon icon={X} size={16} tone="muted-foreground" />
+            </Press>
+          </View>
+        )}
+        {showLogMenu && (
+          <View className="mb-2 flex-row gap-2">
+            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push("/nutrition"); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
+              <Text className="text-xs font-semibold text-foreground">Log Food</Text>
+            </Press>
+            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); setInput("Today my mood is "); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
+              <Text className="text-xs font-semibold text-foreground">Log Mood</Text>
+            </Press>
+            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push(`/checkin?d=${today}`); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
+              <Text className="text-xs font-semibold text-foreground">Journal</Text>
+            </Press>
+          </View>
+        )}
         <View className="flex-row items-end gap-1.5 rounded-[28px] border border-border bg-card p-1.5">
+          <Press
+            activeScale={0.94}
+            accessibilityRole="button"
+            accessibilityLabel="Quick log menu"
+            onPress={() => {
+              haptic.select();
+              setShowLogMenu((v) => !v);
+            }}
+            className="size-11 items-center justify-center rounded-full bg-secondary"
+          >
+            <Icon icon={showLogMenu ? X : Plus} size={18} />
+          </Press>
           <TextInput
             value={input}
             onChangeText={setInput}
@@ -317,7 +377,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             returnKeyType="send"
             onSubmitEditing={() => send(input)}
             cursorColor={c.coach}
-            className="max-h-40 min-h-11 flex-1 py-2.5 pl-3.5 text-[16px] leading-6 text-foreground"
+            className="max-h-40 min-h-11 flex-1 py-2.5 pl-2 text-[16px] leading-6 text-foreground"
           />
           {busy ? (
             <Press accessibilityRole="button" accessibilityLabel={t("chat.stop")} onPress={() => void stop()} className="size-11 items-center justify-center rounded-full bg-secondary">
