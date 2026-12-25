@@ -321,6 +321,17 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     setError(null);
     setInput("");
     setShowLogMenu(false);
+    const isConfirm = /^(log(\s+it)?|save(\s+it)?|yes|yep|yeah|ok|okay|confirm|done)\.?$/i.test(t);
+    if (isConfirm && pendingFood) {
+      void savePendingFood();
+      return;
+    }
+    if (isConfirm && pendingMood) {
+      const current = pendingMood;
+      setPendingMood(null);
+      void commitMoodLog(current).then(() => toast.success(`Mood logged: ${formatMoodSummary(current)}`));
+      return;
+    }
     const mood = detectMoodLog(t, today);
     if (mood) setPendingMood(mood);
     const food = detectFoodLog(t);

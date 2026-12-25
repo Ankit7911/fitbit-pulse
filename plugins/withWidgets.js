@@ -13,10 +13,18 @@ function addWidgetDeclarations(manifest) {
     "intent-filter": [{ action: [{ $: { "android:name": "android.appwidget.action.APPWIDGET_UPDATE" } }] }],
     "meta-data": [{ $: { "android:name": "android.appwidget.provider", "android:resource": "@xml/pulse_widget_unified_info" } }],
   };
-  // Remove legacy separate size providers so only 1 unified widget appears in the Android picker.
+  // Remove legacy separate size providers so only unified + Coach widgets appear in the Android picker.
   app.receiver = app.receiver.filter((r) => !PROVIDERS.some((size) => r.$["android:name"] === `${BASE}.Pulse${size}WidgetProvider`));
   const pIdx = app.receiver.findIndex((r) => r.$["android:name"] === providerName);
   if (pIdx < 0) app.receiver.push(providerEntry); else app.receiver[pIdx] = providerEntry;
+  const coachName = `${BASE}.PulseCoachWidgetProvider`;
+  const coachEntry = {
+    $: { "android:name": coachName, "android:exported": "false", "android:label": "@string/pulse_widget_coach" },
+    "intent-filter": [{ action: [{ $: { "android:name": "android.appwidget.action.APPWIDGET_UPDATE" } }] }],
+    "meta-data": [{ $: { "android:name": "android.appwidget.provider", "android:resource": "@xml/pulse_widget_coach_info" } }],
+  };
+  const cIdx = app.receiver.findIndex((r) => r.$["android:name"] === coachName);
+  if (cIdx < 0) app.receiver.push(coachEntry); else app.receiver[cIdx] = coachEntry;
   app.activity ??= [];
   const name = `${BASE}.WidgetConfigureActivity`;
   const entry = {
