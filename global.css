@@ -199,9 +199,9 @@
   --background: 16 21 24;
   --foreground: 255 255 255;
   --foreground-secondary: 186 186 192;
-  --card: 35 38 41;
-  --card-top: 39 42 45;
-  --card-hover: 44 48 51;
+  --card: 39 46 52;
+  --card-top: 43 51 58;
+  --card-hover: 49 58 66;
   --card-foreground: 255 255 255;
   --popover: 37 44 50;
   --popover-top: 42 55 63;
