@@ -274,8 +274,10 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
               // The insights stack can dismiss itself to nothing: it takes the spacing, so no empty margin stays behind.
               return key === "insights" && isValidElement<{ className?: string }>(node) ? (
                 <Fragment key={key}>{cloneElement(node, { className: space })}</Fragment>
+              ) : key === "alert" ? (
+                <Fragment key={key}>{node}</Fragment>
               ) : (
-                <View key={key} className={space}>{node}</View>
+                <View key={key} className={placed[i - 1]?.key === "alert" ? undefined : space}>{node}</View>
               );
             })}
           </View>
