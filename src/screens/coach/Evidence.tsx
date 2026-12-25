@@ -2,19 +2,26 @@
 // DayCard: get_day as three MiniRings with contributors, the other tools as compact KeyStatRow cards, each followed by
 // an "Open" link to the screen it read. Dates show as the person reads them ("Nov 23"), never as the tool's ISO day.
 import { DAY, formatDay } from "@/lib/format";
-import type { ReactNode } from "react";
-import { View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight } from "lucide-react-native";
+import { ArrowUpRight, Check, Pencil } from "lucide-react-native";
 import type { CoachOutputs } from "@/coach/tools";
 import { i18n } from "@/i18n/config";
+import { logFoods } from "@/actions/log";
+import type { Meal } from "@/queries/log";
+import { mealAt } from "@/screens/log/form";
+import { actionCtx, dataChanged } from "@/state/app";
 import { normalizeReason, reasonCopy, type Metric } from "@/lib/reasons";
 import { cn } from "@/ui/cn";
 import { Card } from "@/ui/Card";
+import { haptic } from "@/ui/haptics";
 import { Icon } from "@/ui/Icon";
 import { push } from "@/ui/navigate";
 import { Press } from "@/ui/Press";
 import { Text } from "@/ui/Text";
+import { toast } from "@/ui/Toast";
+import { useTheme } from "@/ui/theme";
 import { ZoneBars } from "@/ui/charts/ZoneBars";
 import { KeyStatRow } from "@/ui/metrics/KeyStatRow";
 import { MiniRing, type MiniRingVariant } from "@/ui/metrics/MiniRing";
@@ -90,9 +97,195 @@ export function DayCard({ d }: { d: DayDigest }) {
   );
 }
 
+function CoachFoodCard({ d }: { d: CoachOutputs["log_food"] }) {
+  const { c } = useTheme();
+  const now = new Date();
+  const fallbackMeal = mealAt(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
+  const [meal, setMeal] = useState<Meal>(d.meal ?? fallbackMeal);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(d.name);
+  const [kcal, setKcal] = useState(String(d.kcal));
+  const [protein, setProtein] = useState(String(d.protein));
+  const [carbs, setCarbs] = useState(String(d.carbs));
+  const [fat, setFat] = useState(String(d.fat));
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const numOr = (s: string, fb: number) => {
+    const n = Number(s);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : fb;
+  };
+  const shownKcal = numOr(kcal, d.kcal);
+  const shownPro = numOr(protein, d.protein);
+  const shownCarb = numOr(carbs, d.carbs);
+  const shownFat = numOr(fat, d.fat);
+
+  const save = async () => {
+    if (saving || saved) return;
+    setSaving(true);
+    const r = await logFoods(actionCtx(), {
+      meal,
+      via: "text",
+      items: [
+        {
+          name: (name.trim() || d.name).slice(0, 80),
+          portion: d.portion || undefined,
+          kcal: shownKcal,
+          protein: shownPro,
+          carbs: shownCarb,
+          fat: shownFat,
+          fiber: 0,
+        },
+      ],
+    }).catch(() => ({ ok: false as const }));
+    setSaving(false);
+    if (!r.ok) {
+      toast.error("Could not save meal");
+      return;
+    }
+    setEditing(false);
+    setSaved(true);
+    dataChanged();
+    toast.success(`Logged ${shownKcal} kcal (${name.trim() || d.name})`);
+  };
+
+  return (
+    <Card className="gap-3 p-3.5">
+      <View className="flex-row items-start justify-between gap-2">
+        <View className="min-w-0 flex-1">
+          <Text className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">NUTRITION INFO</Text>
+          <Text numberOfLines={2} className="mt-0.5 text-lg font-bold leading-6 text-foreground">
+            {name.trim() || d.name}
+          </Text>
+          {!!d.portion && (
+            <Text numberOfLines={1} className="text-xs text-muted-foreground">
+              Est. {d.portion}
+            </Text>
+          )}
+        </View>
+        <View className="flex-row items-baseline gap-1">
+          <Text className="font-numeric text-2xl font-bold text-foreground tabular-nums">{shownKcal}</Text>
+          <Text className="text-xs font-medium text-muted-foreground">kcal</Text>
+        </View>
+      </View>
+
+      {!editing ? (
+        <View className="flex-row gap-2">
+          {[
+            { label: "PROTEIN", val: `${shownPro}g` },
+            { label: "CARBS", val: `${shownCarb}g` },
+            { label: "FATS", val: `${shownFat}g` },
+          ].map((m) => (
+            <View key={m.label} className="flex-1 items-center rounded-xl bg-secondary py-2">
+              <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{m.label}</Text>
+              <Text className="mt-0.5 font-numeric text-sm font-bold text-foreground tabular-nums">{m.val}</Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <View className="gap-2 rounded-xl bg-secondary p-2.5">
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Food name"
+            placeholderTextColor={c["muted-foreground"]}
+            className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-foreground"
+          />
+          <View className="flex-row gap-1.5">
+            {[
+              { label: "kcal", val: kcal, set: setKcal },
+              { label: "Pro (g)", val: protein, set: setProtein },
+              { label: "Carb (g)", val: carbs, set: setCarbs },
+              { label: "Fat (g)", val: fat, set: setFat },
+            ].map((f) => (
+              <View key={f.label} className="flex-1 gap-0.5">
+                <Text className="text-[10px] font-semibold text-muted-foreground">{f.label}</Text>
+                <TextInput
+                  value={f.val}
+                  onChangeText={f.set}
+                  keyboardType="numeric"
+                  className="rounded-lg border border-border bg-background px-2 py-1 text-center font-numeric text-xs font-semibold text-foreground"
+                />
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      <View className="flex-row gap-1.5">
+        {(["BREAKFAST", "LUNCH", "DINNER", "SNACK"] as const).map((mKey) => {
+          const active = meal === mKey;
+          const label = mKey.charAt(0) + mKey.slice(1).toLowerCase();
+          return (
+            <Press
+              key={mKey}
+              activeScale={0.96}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                if (saved) return;
+                haptic.select();
+                setMeal(mKey);
+              }}
+              className={cn("flex-1 items-center rounded-lg py-1.5", active ? "bg-foreground" : "bg-secondary")}
+            >
+              <Text className={cn("text-[11px] font-semibold", active ? "text-background" : "text-muted-foreground")}>{label}</Text>
+            </Press>
+          );
+        })}
+      </View>
+
+      {!!d.note && !editing && (
+        <Text numberOfLines={2} className="text-center text-xs italic text-muted-foreground">
+          &ldquo;{d.note}&rdquo;
+        </Text>
+      )}
+
+      <View className="flex-row gap-2">
+        {!saved && (
+          <Press
+            activeScale={0.96}
+            accessibilityRole="button"
+            onPress={() => {
+              haptic.select();
+              setEditing((v) => !v);
+            }}
+            className="flex-row items-center justify-center gap-1.5 rounded-xl bg-secondary px-4 py-2.5"
+          >
+            <Icon icon={Pencil} size={14} tone="secondary-foreground" />
+            <Text className="text-xs font-bold uppercase tracking-[0.06em] text-secondary-foreground">{editing ? "Done" : "Edit"}</Text>
+          </Press>
+        )}
+        <Press
+          activeScale={0.96}
+          accessibilityRole="button"
+          onPress={() => {
+            haptic.tap();
+            void save();
+          }}
+          className={cn("flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5", saved ? "bg-secondary" : "bg-primary")}
+        >
+          <Icon icon={Check} size={15} tone={saved ? "secondary-foreground" : "primary-foreground"} />
+          <Text className={cn("text-xs font-bold uppercase tracking-[0.06em]", saved ? "text-secondary-foreground" : "text-primary-foreground")}>
+            {saved ? "Logged" : saving ? "Saving…" : "Log this Meal"}
+          </Text>
+        </Press>
+      </View>
+    </Card>
+  );
+}
+
 export function Evidence({ name, output }: { name: string; output: unknown }) {
   const { t } = useTranslation("coach");
   if (!output || typeof output !== "object") return null;
+  if (name === "log_food") {
+    return (
+      <View className="gap-2">
+        <CoachFoodCard d={output as CoachOutputs["log_food"]} />
+        <BasedOn href="/nutrition">Nutrition</BasedOn>
+      </View>
+    );
+  }
   if (name === "get_day") {
     const d = output as DayDigest;
     // A chat saved before get_day returned nutrition has none (Sentry PULSE-MOBILE-40).

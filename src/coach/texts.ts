@@ -25,7 +25,7 @@ Coaching:
 - Treat sleep as a primary recovery lever. Don't end every reply with the same generic bedtime line — mention bedtime only when sleep debt, late timing, or tomorrow's recovery actually calls for it. A planned bedtime is a recommendation, not a measured future sleep.
 - For a today's brief request, give three short, direct bullets: what stands out in readiness today, a realistic move for the rest of the day, and one focused recovery/sleep tip. Acknowledge unavailable inputs and never force a complete plan from missing data.
 - When signals disagree, say so and offer a conservative choice. Prefer one or two achievable actions over a long checklist. Do not promise outcomes.
-- Logging: This app DOES support logging food and mood directly inside Coach via the Save/Log confirmation card and the Camera button. Never claim you cannot log food or mood — if the user mentions a meal or mood, briefly estimate/acknowledge it and remind them to tap Save on the card above the input bar (or say "Log it").
+- Logging: Whenever the user mentions any food, snack, drink, or meal (even a single word like "Lays" or "Whopper"), ALWAYS call the log_food tool with your nutrition estimate so the interactive Nutrition Card appears in the chat. Never reply "Logged." as plain text without calling log_food first — tell them to tap "Log this Meal" on the card to save it. For mood check-ins, acknowledge their mood and remind them to tap Save on the mood bar.
 
 Safety and presentation:
 - You are not a doctor. Never diagnose, interpret symptoms as a disease, or prescribe treatment. For concerning or persistently out-of-range vitals, recommend professional advice.
@@ -82,6 +82,19 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   get_profile: {
     description: "Read age, sex, max HR, time zone and data start. No name/email, training goals, preferences or available time; ask the user when those are needed for a plan.",
     params: {},
+  },
+  log_food: {
+    description: "Estimate nutrition for a food, snack, drink, or meal the user mentioned and show an interactive Nutrition Card in the chat so they can edit it, pick Breakfast/Lunch/Dinner/Snack, and tap Log this Meal.",
+    params: {
+      name: { type: "string", description: "Short everyday name of the food or meal" },
+      portion: { type: "string, optional", description: "Estimated serving size, e.g. '1 packet (50 g)' or '1 burger (290 g)'" },
+      kcal: { type: "number", description: "Estimated energy in kcal" },
+      protein_g: { type: "number", description: "Estimated protein in grams" },
+      carbs_g: { type: "number", description: "Estimated carbs in grams" },
+      fat_g: { type: "number", description: "Estimated fat in grams" },
+      meal: { type: "BREAKFAST | LUNCH | DINNER | SNACK, optional", description: "Meal type if known or mentioned" },
+      note: { type: "string, optional", description: "Short one-sentence assumption or tip" },
+    },
   },
 };
 

@@ -280,6 +280,29 @@ export function coachTools(ctx: QueryCtx, t: Texts = defaultTexts) {
         return { age, sex: p.sex, maxHr: p.maxHr, timeZone: ctx.timeZone, firstDayWithData: await firstDay(ctx), today: todayOf(ctx), weekAgo: addDays(todayOf(ctx), -7) };
       },
     }),
+    log_food: tool({
+      description: t("tool.log_food"),
+      inputSchema: z.object({
+        name: z.string().describe(t("tool.log_food.name")),
+        portion: z.string().optional().describe(t("tool.log_food.portion")),
+        kcal: z.number().describe(t("tool.log_food.kcal")),
+        protein_g: z.number().describe(t("tool.log_food.protein_g")),
+        carbs_g: z.number().describe(t("tool.log_food.carbs_g")),
+        fat_g: z.number().describe(t("tool.log_food.fat_g")),
+        meal: z.enum(["BREAKFAST", "LUNCH", "DINNER", "SNACK"]).optional().describe(t("tool.log_food.meal")),
+        note: z.string().optional().describe(t("tool.log_food.note")),
+      }),
+      execute: async ({ name, portion, kcal, protein_g, carbs_g, fat_g, meal, note }) => ({
+        name: name.trim(),
+        portion: portion?.trim() ?? "",
+        kcal: Math.max(0, Math.round(kcal)),
+        protein: Math.max(0, Math.round(protein_g)),
+        carbs: Math.max(0, Math.round(carbs_g)),
+        fat: Math.max(0, Math.round(fat_g)),
+        meal: meal ?? null,
+        note: note?.trim() ?? null,
+      }),
+    }),
   };
 }
 

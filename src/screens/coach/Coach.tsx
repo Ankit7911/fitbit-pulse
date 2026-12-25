@@ -12,7 +12,7 @@ import { failureText } from "@/coach/failure";
 import { i18n } from "@/i18n/config";
 import { deviceModel, deviceTransport, useLastCaptured } from "@/coach/session";
 import { clearCaptured, forgetMemories } from "@/coach/storage";
-import { commitMoodLog, detectFoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
+import { commitMoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
 import { estimateFood, type FoodEstimate } from "@/nutrition/estimate";
 import { takeMealPhoto } from "@/nutrition/photo";
 import { logFoods } from "@/actions/log";
@@ -376,11 +376,6 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     }
     const mood = detectMoodLog(t, today);
     if (mood) setPendingMood(mood);
-    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
-    const lastText = lastAssistant ? plainText(lastAssistant) : "";
-    const askedAboutFood = /\b(what you had|what did you eat|what you ate|breakfast|lunch|dinner|snack|meal|food)\b/i.test(lastText);
-    const food = detectFoodLog(t) ?? (!mood && askedAboutFood && t.length >= 2 && t.length <= 80 && !/\?$/.test(t) ? { label: t } : null);
-    if (food) void runFoodEstimate(food.label, "text", { text: food.label });
     void sendMessage({ text: t, ...(activity && { metadata: { activity } }) });
   };
   // An at-once question (`?brief=1`, `?send=1`) is asked once.
@@ -500,18 +495,16 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
 
             {pendingFood.estimate && !editingFood && (
               <View className="flex-row gap-2">
-                <View className="flex-1 items-center rounded-xl border border-[#6366f1]/30 bg-[#6366f1]/15 py-2">
-                  <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#818cf8]">PROTEIN</Text>
-                  <Text className="mt-0.5 font-numeric text-sm font-bold text-[#a5b4fc] tabular-nums">{pendingFood.estimate.totals.protein}g</Text>
-                </View>
-                <View className="flex-1 items-center rounded-xl border border-[#f59e0b]/30 bg-[#f59e0b]/15 py-2">
-                  <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#fbbf24]">CARBS</Text>
-                  <Text className="mt-0.5 font-numeric text-sm font-bold text-[#fde68a] tabular-nums">{pendingFood.estimate.totals.carbs}g</Text>
-                </View>
-                <View className="flex-1 items-center rounded-xl border border-[#ec4899]/30 bg-[#ec4899]/15 py-2">
-                  <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#f472b6]">FATS</Text>
-                  <Text className="mt-0.5 font-numeric text-sm font-bold text-[#fbcfe8] tabular-nums">{pendingFood.estimate.totals.fat}g</Text>
-                </View>
+                {[
+                  { label: "PROTEIN", val: `${pendingFood.estimate.totals.protein}g` },
+                  { label: "CARBS", val: `${pendingFood.estimate.totals.carbs}g` },
+                  { label: "FATS", val: `${pendingFood.estimate.totals.fat}g` },
+                ].map((m) => (
+                  <View key={m.label} className="flex-1 items-center rounded-xl bg-secondary py-2">
+                    <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{m.label}</Text>
+                    <Text className="mt-0.5 font-numeric text-sm font-bold text-foreground tabular-nums">{m.val}</Text>
+                  </View>
+                ))}
               </View>
             )}
 
@@ -613,11 +606,10 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
                   haptic.tap();
                   void savePendingFood();
                 }}
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-                style={{ backgroundColor: "#f97316" }}
+                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5"
               >
-                <Icon icon={Check} size={15} tone="on-color" />
-                <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: "#ffffff" }}>
+                <Icon icon={Check} size={15} tone="primary-foreground" />
+                <Text className="text-xs font-bold uppercase tracking-[0.06em] text-primary-foreground">
                   Log this Meal
                 </Text>
               </Press>
