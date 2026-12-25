@@ -28,6 +28,7 @@ import { initTelemetry, registerNavigation } from "@/lib/telemetry";
 import { boot, useApp } from "@/state/app";
 import { Button } from "@/ui/Button";
 import { AppProviders } from "@/ui/providers";
+import { ShareRestorePrompt } from "@/ui/ShareRestorePrompt";
 import { applyTheme, useTheme } from "@/ui/theme";
 
 // Error telemetry (docs/telemetry.md) as early as the app's code runs; a no-op without a DSN or with it turned off.
@@ -187,6 +188,7 @@ function Screens({ onboarded }: { onboarded: boolean }) {
       </Stack>
       {/* A shake opens Report a problem (docs/telemetry.md § Shake to report). */}
       {onboarded && <ShakeToReport />}
+      {onboarded && <ShareRestorePrompt />}
     </ThemeProvider>
   );
 }

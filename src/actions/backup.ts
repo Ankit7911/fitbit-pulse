@@ -82,44 +82,39 @@ export async function restoreBackupFromText(ctx: QueryCtx, text: string): Promis
 
     // 2. Tags / behaviours (Pulse 1.1.0 uses `tags`, legacy uses `behaviours`)
     const rawTags = arr(parsed.tags ?? parsed.behaviours);
+    const tagRows: { tag: string; label: string; group: string; isDefault: boolean; hidden: boolean; position: number }[] = [];
     for (const item of rawTags) {
       if (!isObj(item)) continue;
       const tag = typeof item.tag === "string" ? item.tag : null;
       const label = typeof item.label === "string" ? item.label : tag;
       if (!tag || !label) continue;
-      try {
-        await ctx.store.upsertJournalTag?.({
-          tag,
-          label,
-          group: typeof item.group === "string" ? item.group : "custom",
-          isDefault: Boolean(item.isDefault),
-          hidden: Boolean(item.hidden),
-        });
-      } catch {
-        // ignore duplicate/unsupported tag rows
-      }
+      tagRows.push({
+        tag,
+        label,
+        group: typeof item.group === "string" ? item.group : "custom",
+        isDefault: Boolean(item.isDefault),
+        hidden: Boolean(item.hidden),
+        position: typeof item.position === "number" ? item.position : tagRows.length,
+      });
+    }
+    if (tagRows.length > 0) {
+      await ctx.store.insertJournalTags(tagRows).catch(() => {});
     }
 
     // 3. Journal entries (Pulse 1.1.0 uses `journal`, legacy uses `entries`)
     const rawEntries = arr(parsed.journal ?? parsed.entries);
     let restored = 0;
-    const byDay = new Map<string, { tag: string; value: number }[]>();
     for (const item of rawEntries) {
       if (!isObj(item)) continue;
       const day = typeof item.day === "string" ? item.day : null;
       const tag = typeof item.tag === "string" ? item.tag : null;
       const value = typeof item.value === "number" ? item.value : null;
       if (!day || !tag || value === null) continue;
-      const list = byDay.get(day) ?? [];
-      list.push({ tag, value });
-      byDay.set(day, list);
-    }
-    for (const [day, items] of byDay) {
       try {
-        await ctx.store.saveJournal(day, items);
-        restored += items.length;
+        await ctx.store.setJournal({ day, tag, value });
+        restored += 1;
       } catch {
-        // continue restoring other days
+        // continue restoring other entries
       }
     }
 

@@ -10,6 +10,7 @@ type Native = {
   clearLiveHr(): Promise<void>;
   requestPin(size: string): boolean;
   isPinSupported(): boolean;
+  consumeSharedJson(): Promise<string | null>;
 };
 const native = requireOptionalNativeModule<Native>("PulseWidgets");
 export const widgetsAvailable = () => native !== null;
@@ -21,3 +22,4 @@ export const publishSnapshot = (snapshot: string, epoch: number): Promise<void> 
 export const clearSnapshot = (): Promise<void> => native?.clear() ?? Promise.resolve();
 export const publishLiveHr = (bpm: number, ts: number): Promise<void> => native?.publishLiveHr(bpm, ts) ?? Promise.resolve();
 export const clearLiveHr = (): Promise<void> => native?.clearLiveHr() ?? Promise.resolve();
+export const consumeSharedJson = (): Promise<string | null> => native?.consumeSharedJson() ?? Promise.resolve(null);

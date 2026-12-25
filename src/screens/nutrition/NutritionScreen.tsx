@@ -12,6 +12,7 @@ import { DATA_COLORS } from "@/lib/bands";
 import { clock, DAY, formatDay, FORMATS } from "@/lib/format";
 import { TARGET_KEYS, TARGET_LIMITS } from "@/nutrition/targets";
 import { getNutrition, type Averages, type FoodItem, type NutritionVM } from "@/queries/nutrition";
+import { getNutritionImpact, type NutritionImpactVM } from "@/queries/nutritionImpact";
 import { ErrorView } from "@/screens/health/ErrorView";
 import { ConfirmDialog } from "@/screens/settings/controls";
 import { useScreen } from "@/screens/useScreen";
@@ -197,7 +198,16 @@ function History({ vm }: { vm: NutritionVM }) {
 export function NutritionScreen() {
   const { t } = useTranslation("nutrition");
   const { custom, ready } = useNutritionTargets();
-  const { data: vm, error, reload } = useScreen((ctx) => (ready ? getNutrition(ctx, custom) : Promise.resolve(null)), ["nutrition", custom, ready]);
+  const { data: screenData, error, reload } = useScreen(
+    async (ctx) => {
+      if (!ready) return null;
+      const [vm, impact] = await Promise.all([getNutrition(ctx, custom), getNutritionImpact(ctx)]);
+      return { vm, impact };
+    },
+    ["nutrition", custom, ready],
+  );
+  const vm = screenData?.vm;
+  const impact: NutritionImpactVM | undefined = screenData?.impact;
   const [remove, setRemove] = useState<FoodItem | null>(null);
   const [removing, setRemoving] = useState(false);
 
@@ -279,6 +289,32 @@ export function NutritionScreen() {
                 <AverageTile title={t("averages.last7")} a={vm.week} />
                 <AverageTile title={t("averages.last30")} a={vm.month} />
               </View>
+            </SectionShell>
+          ),
+          impact && (
+            <SectionShell key="nutrition-impact" variant="card" title="Nutrition Impact" info={{ title: "Nutrition Impact", body: "Compares days above vs. below your median intake against next-morning Recovery, HRV, RHR, and Sleep." }}>
+              {impact.rows.length === 0 ? (
+                <Text className={CAPTION}>
+                  Log meals on {Math.max(1, impact.minDays - impact.loggedDays)} more day{impact.minDays - impact.loggedDays === 1 ? "" : "s"} ({impact.loggedDays}/{impact.minDays}) to unlock how your nutrition impacts Recovery, HRV, RHR & Sleep.
+                </Text>
+              ) : (
+                <View className="gap-3">
+                  {impact.rows.map((r, i) => {
+                    const fmt = (v: number | null, unit: string) => (v === null ? "--" : `${v > 0 ? "+" : ""}${v}${unit}`);
+                    return (
+                      <View key={r.key} className={cn("gap-1", i > 0 && "border-t border-border pt-3")}>
+                        <View className="flex-row items-baseline justify-between">
+                          <Text className="text-sm font-semibold text-foreground">{r.label}</Text>
+                          <Text className={CAPTION}>Higher (≥{r.median}{r.unit}) vs lower · {r.days}d</Text>
+                        </View>
+                        <Text className="text-xs leading-5 text-foreground-secondary tabular-nums">
+                          Recovery {fmt(r.recoveryDelta, "%")} · HRV {fmt(r.hrvDelta, "ms")} · RHR {fmt(r.rhrDelta, " bpm")} · Sleep {fmt(r.sleepDelta, "%")}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
             </SectionShell>
           ),
           <SectionShell key="history" variant="card" title={t("history.title")} info={{ title: t("history.title"), body: t("history.note") }}>

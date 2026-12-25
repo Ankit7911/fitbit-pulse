@@ -5,14 +5,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useChat } from "@ai-sdk/react";
 import type { CoachActivity } from "@/coach/activity";
 import type { UIMessage } from "ai";
-import { Activity, ArrowUp, Check, ChevronRight, Dumbbell, Moon, NotebookPen, Plus, RefreshCw, RotateCcw, Share2, Square, X, type LucideIcon } from "lucide-react-native";
+import { Activity, ArrowUp, Camera, Check, ChevronRight, Dumbbell, Mic, Moon, NotebookPen, Plus, RefreshCw, RotateCcw, Share2, Square, X, type LucideIcon } from "lucide-react-native";
 import type { CoachSuggestion as CoreSuggestion } from "@/core/algorithms/coachSuggestions";
 import { plainText } from "@/coach/chats";
 import { failureText } from "@/coach/failure";
 import { i18n } from "@/i18n/config";
-import { deviceTransport, useLastCaptured } from "@/coach/session";
+import { deviceModel, deviceTransport, useLastCaptured } from "@/coach/session";
 import { clearCaptured, forgetMemories } from "@/coach/storage";
 import { commitMoodLog, detectFoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
+import { estimateFood, type FoodEstimate } from "@/nutrition/estimate";
+import { takeMealPhoto } from "@/nutrition/photo";
+import { logFoods } from "@/actions/log";
+import { mealAt } from "@/screens/log/form";
+import { actionCtx, dataChanged } from "@/state/app";
 import { EcgMark } from "@/ui/brand";
 import { cn } from "@/ui/cn";
 import { Gradient } from "@/ui/Gradient";
@@ -242,9 +247,73 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
   }, [messages.length, status]);
 
+  const inputRef = useRef<TextInput>(null);
   const [pendingMood, setPendingMood] = useState<PendingMoodLog | null>(null);
-  const [pendingFood, setPendingFood] = useState<{ label: string } | null>(null);
+  const [pendingFood, setPendingFood] = useState<{ label: string; via: "photo" | "text"; estimate?: FoodEstimate } | null>(null);
+  const [estimatingFood, setEstimatingFood] = useState(false);
   const [showLogMenu, setShowLogMenu] = useState(false);
+
+  const runFoodEstimate = async (label: string, via: "photo" | "text", inputArg: Parameters<typeof estimateFood>[1]) => {
+    setEstimatingFood(true);
+    setPendingFood({ label, via });
+    try {
+      const coach = await deviceModel();
+      if (!coach) return;
+      const res = await estimateFood(coach.model, inputArg);
+      if (res.ok && res.estimate.foods.length > 0) {
+        const names = res.estimate.foods.map((f) => f.name).join(", ");
+        setPendingFood({ label: names, via, estimate: res.estimate });
+      }
+    } catch {
+      // Keep simple confirm bar linking to /food if estimation fails or no key
+    } finally {
+      setEstimatingFood(false);
+    }
+  };
+
+  const snapMeal = async () => {
+    if (estimatingFood) return;
+    setShowLogMenu(false);
+    const shot = await takeMealPhoto();
+    if (!shot.ok) {
+      if (shot.reason === "denied") toast.error("Camera permission is needed to snap a meal.");
+      return;
+    }
+    await runFoodEstimate("Meal photo", "photo", { image: shot.photo });
+  };
+
+  const savePendingFood = async () => {
+    if (!pendingFood) return;
+    const est = pendingFood.estimate;
+    if (!est || est.foods.length === 0) {
+      setPendingFood(null);
+      push("/food");
+      return;
+    }
+    const items = est.foods.map((f) => ({
+      name: f.name,
+      portion: f.portion || undefined,
+      kcal: f.kcal,
+      protein: f.protein,
+      carbs: f.carbs,
+      fat: f.fat,
+      fiber: f.fiber,
+    }));
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const r = await logFoods(actionCtx(), {
+      meal: mealAt(hhmm),
+      via: pendingFood.via,
+      items,
+    }).catch(() => ({ ok: false as const }));
+    setPendingFood(null);
+    if (!r.ok) {
+      toast.error("Could not save meal — tap Edit to log manually.");
+      return;
+    }
+    dataChanged();
+    toast.success(`Logged ${est.totals.kcal} kcal (${items.map((i) => i.name).join(", ")})`);
+  };
 
   const send = (text: string) => {
     const t = text.trim();
@@ -255,7 +324,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     const mood = detectMoodLog(t, today);
     if (mood) setPendingMood(mood);
     const food = detectFoodLog(t);
-    if (food) setPendingFood(food);
+    if (food) void runFoodEstimate(food.label, "text", { text: food.label });
     void sendMessage({ text: t, ...(activity && { metadata: { activity } }) });
   };
   // An at-once question (`?brief=1`, `?send=1`) is asked once.
@@ -343,45 +412,78 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
           </View>
         )}
         {pendingFood && (
-          <View className="mb-2 flex-row items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2.5">
-            <View className="min-w-0 flex-1">
-              <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Log Food</Text>
-              <Text numberOfLines={1} className="text-sm font-semibold text-foreground">{pendingFood.label}</Text>
+          <View className="mb-2 rounded-2xl border border-border bg-card px-3 py-2.5">
+            <View className="flex-row items-center gap-2">
+              <View className="min-w-0 flex-1">
+                <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  {estimatingFood ? "Estimating meal…" : "Log Food"}
+                </Text>
+                <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
+                  {pendingFood.label}
+                </Text>
+                {pendingFood.estimate && (
+                  <Text numberOfLines={1} className="mt-0.5 text-xs text-foreground-secondary tabular-nums">
+                    {pendingFood.estimate.totals.kcal} kcal · P {pendingFood.estimate.totals.protein}g · C {pendingFood.estimate.totals.carbs}g · F {pendingFood.estimate.totals.fat}g
+                  </Text>
+                )}
+                {pendingFood.estimate?.note && (
+                  <Text numberOfLines={2} className="mt-0.5 text-[11px] text-muted-foreground">
+                    {pendingFood.estimate.note}
+                  </Text>
+                )}
+              </View>
+              <Press
+                activeScale={0.95}
+                accessibilityRole="button"
+                accessibilityLabel="Save food log"
+                onPress={() => {
+                  haptic.tap();
+                  void savePendingFood();
+                }}
+                className="flex-row items-center gap-1 rounded-lg px-3 py-1.5"
+                style={{ backgroundColor: c["answer-yes"] }}
+              >
+                <Icon icon={Check} size={14} tone="on-color" />
+                <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: c["on-color"] }}>
+                  {pendingFood.estimate ? "Save" : "Log"}
+                </Text>
+              </Press>
+              <Press
+                activeScale={0.95}
+                accessibilityRole="button"
+                accessibilityLabel="Edit food log"
+                onPress={() => {
+                  haptic.select();
+                  setPendingFood(null);
+                  push("/food");
+                }}
+                className="rounded-lg bg-secondary px-2.5 py-1.5"
+              >
+                <Text className="text-xs font-semibold text-secondary-foreground">Edit</Text>
+              </Press>
+              <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Dismiss food log" onPress={() => setPendingFood(null)} className="p-1">
+                <Icon icon={X} size={16} tone="muted-foreground" />
+              </Press>
             </View>
-            <Press
-              activeScale={0.95}
-              accessibilityRole="button"
-              accessibilityLabel="Open food logger"
-              onPress={() => {
-                haptic.tap();
-                setPendingFood(null);
-                push("/nutrition");
-              }}
-              className="flex-row items-center gap-1 rounded-lg px-3 py-1.5"
-              style={{ backgroundColor: c["answer-yes"] }}
-            >
-              <Icon icon={Check} size={14} tone="on-color" />
-              <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: c["on-color"] }}>Log</Text>
-            </Press>
-            <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Dismiss food log" onPress={() => setPendingFood(null)} className="p-1">
-              <Icon icon={X} size={16} tone="muted-foreground" />
-            </Press>
           </View>
         )}
         {showLogMenu && (
           <View className="mb-2 flex-row gap-2">
-            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push("/nutrition"); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text className="text-xs font-semibold text-foreground">Log Food</Text>
+            <Press activeScale={0.96} accessibilityRole="button" onPress={() => void snapMeal()} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
+              <Text className="text-xs font-semibold text-foreground">Snap Meal</Text>
             </Press>
-            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); setInput("Today my mood is "); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text className="text-xs font-semibold text-foreground">Log Mood</Text>
+            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push("/nutrition"); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
+              <Text className="text-xs font-semibold text-foreground">Nutrition</Text>
+            </Press>
+            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); setInput("Today my mood is "); inputRef.current?.focus(); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
+              <Text className="text-xs font-semibold text-foreground">Mood</Text>
             </Press>
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push(`/checkin?d=${today}`); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
               <Text className="text-xs font-semibold text-foreground">Journal</Text>
             </Press>
           </View>
         )}
-        <View className="flex-row items-end gap-1.5 rounded-[28px] border border-border bg-card p-1.5">
+        <View className="flex-row items-end gap-1 rounded-[28px] border border-border bg-card p-1.5">
           <Press
             activeScale={0.94}
             accessibilityRole="button"
@@ -390,11 +492,34 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
               haptic.select();
               setShowLogMenu((v) => !v);
             }}
-            className="size-11 items-center justify-center rounded-full bg-secondary"
+            className="size-10 items-center justify-center rounded-full bg-secondary"
           >
             <Icon icon={showLogMenu ? X : Plus} size={18} />
           </Press>
+          <Press
+            activeScale={0.94}
+            accessibilityRole="button"
+            accessibilityLabel="Snap meal photo"
+            onPress={() => void snapMeal()}
+            className="size-10 items-center justify-center rounded-full bg-secondary"
+          >
+            <Icon icon={Camera} size={17} />
+          </Press>
+          <Press
+            activeScale={0.94}
+            accessibilityRole="button"
+            accessibilityLabel="Voice dictate meal or mood"
+            onPress={() => {
+              haptic.select();
+              inputRef.current?.focus();
+              toast.success("Tap your keyboard's mic icon to dictate a meal or mood");
+            }}
+            className="size-10 items-center justify-center rounded-full bg-secondary"
+          >
+            <Icon icon={Mic} size={17} />
+          </Press>
           <TextInput
+            ref={inputRef}
             value={input}
             onChangeText={setInput}
             multiline
@@ -406,7 +531,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             returnKeyType="send"
             onSubmitEditing={() => send(input)}
             cursorColor={c.coach}
-            className="max-h-40 min-h-11 flex-1 py-2.5 pl-2 text-[16px] leading-6 text-foreground"
+            className="max-h-40 min-h-11 flex-1 py-2.5 pl-1.5 text-[16px] leading-6 text-foreground"
           />
           {busy ? (
             <Press accessibilityRole="button" accessibilityLabel={t("chat.stop")} onPress={() => void stop()} className="size-11 items-center justify-center rounded-full bg-secondary">

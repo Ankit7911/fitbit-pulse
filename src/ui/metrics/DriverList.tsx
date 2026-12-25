@@ -32,7 +32,7 @@ export type DriverItem = {
 
 export type DriverListProps = {
   variant: "recovery" | "impact";
-  unit: "pts" | "%" | "SD";
+  unit: "pts" | "%" | "SD" | "bpm";
   data: Metric<DriverItem[]> | null | undefined;
   selectedKey?: string;
   /** Impact rows open their detail. */
@@ -41,14 +41,14 @@ export type DriverListProps = {
   outcome?: string;
 };
 
-const fmt = (v: number, unit: DriverListProps["unit"]) => (unit === "SD" ? `${formatValue("signed1", v)} SD` : `${formatValue("signedInt", v)}${unit === "%" ? "%" : ""}`);
+const fmt = (v: number, unit: DriverListProps["unit"]) => (unit === "SD" ? `${formatValue("signed1", v)} SD` : unit === "bpm" ? `${formatValue("signed1", v)} bpm` : `${formatValue("signedInt", v)}${unit === "%" ? "%" : ""}`);
 const effectOf = (i: DriverItem) => i.effect ?? (i.delta > 0 ? "positive" : i.delta < 0 ? "negative" : "none");
-const SIZE_KEY = { pts: "sizePts", "%": "sizePercent", SD: "sizeSd" } as const;
+const SIZE_KEY = { pts: "sizePts", "%": "sizePercent", SD: "sizeSd", bpm: "sizePts" } as const;
 
 function sentence(i: DriverItem, variant: DriverListProps["variant"], unit: DriverListProps["unit"], outcome = "Recovery") {
   const e = effectOf(i);
   const name = i.label;
-  const size = i18n.t(`ui:driver.${SIZE_KEY[unit]}`, { value: formatValue(unit === "SD" ? "decimal1" : "int", Math.abs(i.delta)) });
+  const size = unit === "bpm" ? `${formatValue("decimal1", Math.abs(i.delta))} bpm` : i18n.t(`ui:driver.${SIZE_KEY[unit]}`, { value: formatValue(unit === "SD" ? "decimal1" : "int", Math.abs(i.delta)) });
   if (variant === "recovery") return e === "none" ? i18n.t("ui:driver.noClearEffect", { name }) : i18n.t(e === "positive" ? "ui:driver.raisedRecovery" : "ui:driver.loweredRecovery", { name, size });
   // Spoken as on screen: a clear effect or an unclear one, never the interval's numbers.
   const ci = i.ci && e !== "none" ? `, ${i18n.t("ui:driver.clearEffect")}` : "";
