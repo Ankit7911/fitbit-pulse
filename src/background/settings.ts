@@ -28,6 +28,18 @@ export type BackgroundSettings = {
   eveningCheckIn: boolean;
   /** 24-hour "HH:mm" for the evening check-in. */
   eveningCheckInTime: string;
+  /** Smart AI nutrition notifications (calorie warning + evening macro/recovery nudge). */
+  nutritionNudges: boolean;
+  /** Daily calorie target in kcal. */
+  nutritionCalorieTarget: number;
+  /** Warn when daily calories reach this percentage of target (e.g. 85). */
+  nutritionWarnPct: number;
+  /** Daily protein target in grams. */
+  nutritionProteinTarget: number;
+  /** 24-hour "HH:mm" for the evening nutrition/macro check. */
+  nutritionCheckTime: string;
+  /** Optional custom focus or dietary preference for AI nutrition nudges. */
+  nutritionFocus: string;
 };
 
 /** The wind-down lead times Settings offers, in minutes. */
@@ -46,6 +58,12 @@ export const DEFAULT_SETTINGS: BackgroundSettings = {
   weeklyReport: false,
   eveningCheckIn: false,
   eveningCheckInTime: "20:30",
+  nutritionNudges: false,
+  nutritionCalorieTarget: 2200,
+  nutritionWarnPct: 85,
+  nutritionProteinTarget: 120,
+  nutritionCheckTime: "20:00",
+  nutritionFocus: "",
 };
 
 /** Settings › App's two earlier toggles ("1" on), kept before this module existed; moved into the settings once. */

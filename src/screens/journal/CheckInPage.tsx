@@ -11,6 +11,8 @@ import { useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router
 import { Check, ChevronLeft, ChevronRight, LoaderCircle, Pencil, X } from "lucide-react-native";
 import { addCustomTag, loadCheckIn, saveCheckIn } from "@/actions/journal";
 import { actionCtx, dataChanged, queryCtx, refresh } from "@/state/app";
+import { foodEntry } from "@/queries/food";
+import { fromWall, localDay } from "@/lib/time";
 import { behavior, followUpText, JOURNAL_SECTIONS, questionOf, type JournalSection } from "@/lib/behaviors";
 import { DAY, dayLabel, formatDay, MISSING } from "@/lib/format";
 import { addDays, parseDay } from "@/lib/url";
@@ -111,6 +113,7 @@ export function CheckInPage() {
   const [moodLevel, setMoodLevel] = useState<number | null>(null);
   const [moodTags, setMoodTags] = useState<string[]>([]);
   const [extrasDirty, setExtrasDirty] = useState(false);
+  const [hasFoodForDay, setHasFoodForDay] = useState<boolean | null>(null);
   const input = useRef<TextInput>(null);
   const allow = useRef(false);
   const picked = useRef(false);
@@ -126,16 +129,24 @@ export function CheckInPage() {
 
   useEffect(() => {
     let live = true;
+    const { store, timeZone } = queryCtx();
+    const fromTs = fromWall(`${request.day}T00:00`, timeZone) - 86400;
     Promise.all([
       loadCheckIn(queryCtx(), request.day),
       getScaleTags(),
       getScaleEntries(),
       getMoodForDay(request.day),
       getSmartPrefills(request.day),
+      store ? store.loggedEntries(fromTs, 150).catch(() => []) : Promise.resolve([]),
     ])
-      .then(([r, sTags, sAll, mood, prefills]) => {
+      .then(([r, sTags, sAll, mood, prefills, entries]) => {
         if (!live) return;
         if (!r.ok) return setLoadError(true);
+        const anyFood = entries.some((e) => {
+          const fe = foodEntry(e);
+          return fe !== null && localDay(e.ts, timeZone) === request.day;
+        });
+        setHasFoodForDay(anyFood);
         setData({ day: request.day, ...r.data, tags: r.data.tags.map(withQuestion) });
         setScaleTags(sTags);
         if (request.keep) return;
@@ -403,6 +414,26 @@ export function CheckInPage() {
                   </Press>
                 );
               })}
+            </View>
+          </View>
+        )}
+        {loaded && hasFoodForDay === false && (
+          <View className="mt-4 flex-row items-center justify-between gap-3 rounded-2xl bg-foreground/[0.07] p-4">
+            <View className="min-w-0 flex-1 gap-0.5">
+              <TaskSection>Nutrition (optional)</TaskSection>
+              <Text className="text-xs text-muted-foreground">No food logged for this day yet.</Text>
+            </View>
+            <View className="flex-row gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onPress={() => {
+                  haptic.tap();
+                  push("/nutrition");
+                }}
+              >
+                Log food
+              </Button>
             </View>
           </View>
         )}

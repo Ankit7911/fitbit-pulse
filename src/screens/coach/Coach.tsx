@@ -20,6 +20,7 @@ import { logFoods } from "@/actions/log";
 import type { Meal } from "@/queries/log";
 import { mealAt } from "@/screens/log/form";
 import { actionCtx, dataChanged } from "@/state/app";
+import { checkPostMealNutritionNudge } from "@/background/nutritionNudge";
 import { EcgMark } from "@/ui/brand";
 import { cn } from "@/ui/cn";
 import { Gradient } from "@/ui/Gradient";
@@ -391,6 +392,8 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     }
     const totalKcal = items.reduce((s, i) => s + i.kcal, 0);
     dataChanged();
+    const ctx = actionCtx();
+    void checkPostMealNutritionNudge(ctx.store, ctx.timeZone);
     toast.success(`Logged ${totalKcal} kcal (${items.map((i) => i.name).join(", ")})`);
   };
 

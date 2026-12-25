@@ -5,13 +5,14 @@
 // Turning any notification on asks for Android 13's POST_NOTIFICATIONS permission first.
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Linking, View } from "react-native";
+import { AppState, Linking, TextInput, View } from "react-native";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { isBatteryOptimizationEnabledAsync } from "expo-battery";
 import { applyBedtime } from "@/background/alerts";
 import { DEEP_LINK, formatTime, parseTime, recoveryBody } from "@/background/decide";
 import { readLog, type RunLogEntry } from "@/background/log";
 import { askNotificationPermission, notificationPermission, sendNow, type NotificationPermission } from "@/background/notify";
+import { sendTestNutritionNudge } from "@/background/nutritionNudge";
 import { BEDTIME_LEADS, DEFAULT_SETTINGS, readSettings, writeSettings, type BackgroundSettings } from "@/background/settings";
 import type { BedtimeReminder } from "@/background/smart";
 import { applyCheckIn } from "@/background/startup";
@@ -26,6 +27,7 @@ import { cn } from "@/ui/cn";
 import { Segmented } from "@/ui/Segmented";
 import { SectionShell } from "@/ui/shells/SectionShell";
 import { Text } from "@/ui/Text";
+import { useTheme } from "@/ui/theme";
 import { toast } from "@/ui/Toast";
 import { HINT, ROW, ROW_LABEL, ROW_RULE, ROW_VALUE, SmallButton, SwitchRow } from "./controls";
 
@@ -308,6 +310,138 @@ function NotificationsCard({ s, timeZone }: { s: Prefs; timeZone: string }) {
   );
 }
 
+function NutritionNudgesCard({ s, timeZone }: { s: Prefs; timeZone: string }) {
+  const { c } = useTheme();
+  const store = useApp((a) => a.store);
+  const denied = s.permission === "denied";
+  const [kcal, setKcal] = useState(String(s.settings.nutritionCalorieTarget));
+  const [warnPct, setWarnPct] = useState(String(s.settings.nutritionWarnPct));
+  const [protein, setProtein] = useState(String(s.settings.nutritionProteinTarget));
+  const [focus, setFocus] = useState(s.settings.nutritionFocus);
+  const [timeOpen, setTimeOpen] = useState(false);
+
+  useEffect(() => {
+    setKcal(String(s.settings.nutritionCalorieTarget));
+    setWarnPct(String(s.settings.nutritionWarnPct));
+    setProtein(String(s.settings.nutritionProteinTarget));
+    setFocus(s.settings.nutritionFocus);
+  }, [
+    s.settings.nutritionCalorieTarget,
+    s.settings.nutritionWarnPct,
+    s.settings.nutritionProteinTarget,
+    s.settings.nutritionFocus,
+  ]);
+
+  const allowed = async (on: boolean) => {
+    if (!on || s.permission === "granted") return true;
+    const p = await askNotificationPermission();
+    s.setPermission(p);
+    if (p !== "granted") toast.error("Notifications are blocked in Android settings");
+    return p === "granted";
+  };
+
+  const commitNum = (key: "nutritionCalorieTarget" | "nutritionWarnPct" | "nutritionProteinTarget", raw: string, min: number, max: number, fb: number) => {
+    const n = Math.round(Number(raw));
+    const val = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb;
+    void s.update({ [key]: val });
+  };
+
+  const t = parseTime(s.settings.nutritionCheckTime) ?? { hour: 20, minute: 0 };
+  const date = new Date();
+  date.setHours(t.hour, t.minute, 0, 0);
+
+  return (
+    <SectionShell variant="card" title="Smart nutrition nudges">
+      <SwitchRow
+        rule={false}
+        label="AI nutrition notifications"
+        hint="Learns your staple foods, warns near your calorie limit, and nudges low protein based on recovery & strain."
+        value={s.settings.nutritionNudges}
+        onChange={async (on) => {
+          if (await allowed(on)) await s.update({ nutritionNudges: on });
+        }}
+        disabled={denied}
+      />
+      <View className={cn("gap-3 py-3", ROW_RULE, (denied || !s.settings.nutritionNudges) && "opacity-disabled")} pointerEvents={denied || !s.settings.nutritionNudges ? "none" : "auto"}>
+        <View className="flex-row gap-2">
+          <View className="flex-1 gap-1">
+            <Text className="text-xs font-medium text-muted-foreground">Calorie target</Text>
+            <TextInput
+              value={kcal}
+              onChangeText={setKcal}
+              onEndEditing={() => commitNum("nutritionCalorieTarget", kcal, 800, 6000, 2200)}
+              keyboardType="numeric"
+              placeholderTextColor={c["muted-foreground"]}
+              className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-numeric text-sm font-semibold text-foreground"
+            />
+          </View>
+          <View className="flex-1 gap-1">
+            <Text className="text-xs font-medium text-muted-foreground">Warn at (%)</Text>
+            <TextInput
+              value={warnPct}
+              onChangeText={setWarnPct}
+              onEndEditing={() => commitNum("nutritionWarnPct", warnPct, 50, 120, 85)}
+              keyboardType="numeric"
+              placeholderTextColor={c["muted-foreground"]}
+              className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-numeric text-sm font-semibold text-foreground"
+            />
+          </View>
+          <View className="flex-1 gap-1">
+            <Text className="text-xs font-medium text-muted-foreground">Protein (g)</Text>
+            <TextInput
+              value={protein}
+              onChangeText={setProtein}
+              onEndEditing={() => commitNum("nutritionProteinTarget", protein, 30, 400, 120)}
+              keyboardType="numeric"
+              placeholderTextColor={c["muted-foreground"]}
+              className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-numeric text-sm font-semibold text-foreground"
+            />
+          </View>
+        </View>
+        <View className="flex-row items-center justify-between">
+          <Text className={ROW_LABEL}>Evening macro check</Text>
+          <SmallButton label={timeOfDay(t.hour, t.minute)} onPress={() => setTimeOpen(true)} />
+          {timeOpen && (
+            <DateTimePicker
+              value={date}
+              mode="time"
+              is24Hour={displayPrefs().hours === 24}
+              onDismiss={() => setTimeOpen(false)}
+              onValueChange={(_e, d) => {
+                setTimeOpen(false);
+                const v = formatTime({ hour: d.getHours(), minute: d.getMinutes() });
+                if (v !== s.settings.nutritionCheckTime) void s.update({ nutritionCheckTime: v });
+              }}
+            />
+          )}
+        </View>
+        <View className="gap-1">
+          <Text className="text-xs font-medium text-muted-foreground">Personal focus (optional)</Text>
+          <TextInput
+            value={focus}
+            onChangeText={setFocus}
+            onEndEditing={() => void s.update({ nutritionFocus: focus.trim() })}
+            placeholder="e.g. Keep dinner light, prefer vegetarian protein"
+            placeholderTextColor={c["muted-foreground"]}
+            className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+          />
+        </View>
+        <Button
+          variant="outline"
+          onPress={async () => {
+            if (!(await allowed(true))) return;
+            const ok = await sendTestNutritionNudge(store, timeZone);
+            if (ok) toast.success("Test nutrition nudge sent");
+            else toast.error("Could not send test nudge");
+          }}
+        >
+          Send test nutrition nudge
+        </Button>
+      </View>
+    </SectionShell>
+  );
+}
+
 export function NotificationsSection() {
   const s = useNotificationSettings();
   const timeZone = useApp((a) => a.profile?.timeZone) ?? deviceTimeZone();
@@ -315,6 +449,7 @@ export function NotificationsSection() {
     <>
       <BackgroundCard s={s} timeZone={timeZone} />
       <NotificationsCard s={s} timeZone={timeZone} />
+      <NutritionNudgesCard s={s} timeZone={timeZone} />
     </>
   );
 }

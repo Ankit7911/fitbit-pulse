@@ -62,6 +62,7 @@
         "android.permission.health.READ_OVULATION_TEST",
         "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
         "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO",
         "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.HIGH_SAMPLING_RATE_SENSORS"
       ],
@@ -88,7 +89,13 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-sharing",
-      "expo-speech-recognition",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Pulse to use the microphone for voice input in AI Coach.",
+          "speechRecognitionPermission": "Allow Pulse to recognize speech for voice input in AI Coach."
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -129,8 +136,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "Pulse uses the camera for your profile picture, or for a meal photo your own AI provider estimates. Profile pictures stay on this phone; a meal photo is sent once and not kept.",
-          "photosPermission": "Pulse uses a photo you choose as your profile picture, or as a meal photo your own AI provider estimates.",
-          "microphonePermission": false
+          "photosPermission": "Pulse uses a photo you choose as your profile picture, or as a meal photo your own AI provider estimates."
         }
       ],
       ["expo-localization", { "supportedLocales": { "android": ["en", "de", "fr", "es", "pt-BR", "ru", "pl", "it", "tr"] } }]

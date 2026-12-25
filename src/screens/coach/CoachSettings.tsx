@@ -119,6 +119,9 @@ export function CoachSettings() {
             value={setup.aiDailyInsights}
             onChange={(on) => void setAiDailyInsights(on).catch(failed)}
           />
+          <View className="mt-1 flex-row flex-wrap gap-2">
+            <SmallButton label="Nutrition notifications" onPress={() => push("/settings?s=notifications")} />
+          </View>
         </View>
         <View className="gap-2">
           <Text className={GROUP_LABEL}>{t("settings.chats")}</Text>

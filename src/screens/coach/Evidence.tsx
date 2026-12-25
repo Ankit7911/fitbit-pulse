@@ -14,6 +14,7 @@ import { logFoods } from "@/actions/log";
 import type { Meal } from "@/queries/log";
 import { mealAt } from "@/screens/log/form";
 import { actionCtx, dataChanged } from "@/state/app";
+import { checkPostMealNutritionNudge } from "@/background/nutritionNudge";
 import { normalizeReason, reasonCopy, type Metric } from "@/lib/reasons";
 import { cn } from "@/ui/cn";
 import { Card } from "@/ui/Card";
@@ -177,6 +178,8 @@ function CoachFoodCard({ d }: { d: CoachOutputs["log_food"] }) {
     setEditing(false);
     setSaved(true);
     dataChanged();
+    const ctx = actionCtx();
+    void checkPostMealNutritionNudge(ctx.store, ctx.timeZone);
     toast.success(`Logged ${shownKcal} kcal (${name.trim() || d.name})`);
   };
 
