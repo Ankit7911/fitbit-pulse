@@ -1,10 +1,12 @@
 import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Modal, ScrollView, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { Trans, useTranslation } from "react-i18next";
 import { i18n } from "@/i18n/config";
-import { STRESS_WORD } from "@/lib/bands";
+import { recoveryBand, STRESS_WORD } from "@/lib/bands";
+import { formatLogStrain } from "@/lib/strainScale";
+import { Button } from "@/ui/Button";
 import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Pencil, Sun, TriangleAlert, X } from "lucide-react-native";
 import { isDashboardKey } from "@/lib/dashboard";
 import { dashboardChoice } from "@/actions/dashboard";
@@ -162,7 +164,7 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
     myDay: (
       <SectionShell variant="section" title={t("section.myDay")} action={<PlusKey label={vm.isToday ? t("add.today") : t("add.day", { day: formatDay(d, DAY.short) })} />}>
         <View className="gap-3">
-          {vm.outlook && <DayBanner outlook={vm.outlook} />}
+          {vm.outlook && <DayBanner outlook={vm.outlook} vm={vm} />}
           <ActivitiesCard vm={vm} recorded={recorded} at={at} timeZone={timeZone} />
         </View>
       </SectionShell>
@@ -340,11 +342,29 @@ function ActivitiesCard({ vm, recorded, at, timeZone }: { vm: HomePageVM; record
   );
 }
 
-function DayBanner({ outlook }: { outlook: NonNullable<HomeVM["outlook"]> }) {
+function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; vm: HomePageVM }) {
   const { c } = useTheme();
   const [open, setOpen] = useState(false);
   const review = outlook.kind === "review";
   const glyph = review ? Moon : Sun;
+
+  const sleepVal = vm.dials.sleep.value;
+  const recVal = vm.dials.recovery.value;
+  const strainVal = vm.dials.strain.value;
+  const recColor =
+    recVal == null
+      ? "text-foreground"
+      : recoveryBand(recVal) === "green"
+        ? "text-recovery-green-text"
+        : recoveryBand(recVal) === "yellow"
+          ? "text-recovery-yellow-text"
+          : "text-recovery-red-text";
+
+  const hrvVal = vm.cardStats.hrv.metric.value;
+  const rhrVal = vm.cardStats.rhr.metric.value;
+  const stressVal = vm.stress.value;
+  const targetStr = vm.dials.strainTarget ? `${formatLogStrain(vm.dials.strainTarget[0])}–${formatLogStrain(vm.dials.strainTarget[1])}` : null;
+
   return (
     <>
       <GradientBanner from={review ? c["banner-from"] : c["outlook-from"]} to={review ? c["banner-to"] : c["outlook-to"]} role="button" onPress={() => setOpen(true)}>
@@ -352,7 +372,118 @@ function DayBanner({ outlook }: { outlook: NonNullable<HomeVM["outlook"]> }) {
         <Text className="min-w-0 flex-1 truncate text-base font-semibold leading-[22px]">{outlook.title}</Text>
         <Icon icon={ChevronRight} size={20} tone={review ? "coach-text" : "outlook-accent"} strokeWidth={1.75} />
       </GradientBanner>
-      <InfoDialog open={open} onClose={() => setOpen(false)} title={outlook.title} icon={<Icon icon={glyph} size={28} tone="foreground" strokeWidth={1.5} />} body={outlook.body} />
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View className="flex-1 justify-end bg-black/60 p-4">
+          <View className="max-h-[85%] rounded-3xl border border-border bg-card p-5">
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="flex-row items-center gap-2.5">
+                <Icon icon={glyph} size={22} tone="foreground" strokeWidth={1.75} />
+                <Text className="text-lg font-bold text-foreground">{outlook.title}</Text>
+              </View>
+              <Press
+                activeScale={0.92}
+                accessibilityRole="button"
+                accessibilityLabel="Close review"
+                onPress={() => setOpen(false)}
+                className="size-8 items-center justify-center rounded-full bg-secondary"
+              >
+                <Icon icon={X} size={16} tone="muted-foreground" />
+              </Press>
+            </View>
+
+            <ScrollView className="mt-4" showsVerticalScrollIndicator={false}>
+              <View className="gap-3">
+                <View className="flex-row gap-2">
+                  <View className="flex-1 items-center rounded-2xl bg-secondary px-2 py-3">
+                    <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Sleep</Text>
+                    <Text className="mt-1 font-numeric text-xl font-bold tabular-nums text-foreground">
+                      {sleepVal != null ? `${Math.round(sleepVal)}%` : "—"}
+                    </Text>
+                  </View>
+                  <View className="flex-1 items-center rounded-2xl bg-secondary px-2 py-3">
+                    <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Recovery</Text>
+                    <Text className={cn("mt-1 font-numeric text-xl font-bold tabular-nums", recColor)}>
+                      {recVal != null ? `${Math.round(recVal)}%` : "—"}
+                    </Text>
+                  </View>
+                  <View className="flex-1 items-center rounded-2xl bg-secondary px-2 py-3">
+                    <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Strain</Text>
+                    <Text className="mt-1 font-numeric text-xl font-bold tabular-nums text-foreground">
+                      {strainVal != null ? formatLogStrain(strainVal) : "—"}
+                    </Text>
+                    {targetStr && (
+                      <Text className="mt-0.5 text-[10px] text-muted-foreground">Target {targetStr}</Text>
+                    )}
+                  </View>
+                </View>
+
+                {(hrvVal != null || rhrVal != null || stressVal != null) && (
+                  <View className="flex-row gap-2">
+                    <View className="flex-1 rounded-2xl bg-secondary px-3 py-2.5">
+                      <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">HRV</Text>
+                      <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+                        {hrvVal != null ? `${Math.round(hrvVal)} ms` : "—"}
+                      </Text>
+                    </View>
+                    <View className="flex-1 rounded-2xl bg-secondary px-3 py-2.5">
+                      <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">RHR</Text>
+                      <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+                        {rhrVal != null ? `${Math.round(rhrVal)} bpm` : "—"}
+                      </Text>
+                    </View>
+                    <View className="flex-1 rounded-2xl bg-secondary px-3 py-2.5">
+                      <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Stress</Text>
+                      <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+                        {stressVal ? STRESS_WORD[stressVal.level] : "—"}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {vm.nutrition && (
+                  <View className="gap-1.5 rounded-2xl bg-secondary p-3">
+                    <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Nutrition</Text>
+                    <View className="flex-row gap-2">
+                      {[
+                        { label: "Calories", value: `${vm.nutrition.kcal} kcal` },
+                        { label: "Protein", value: `${vm.nutrition.protein}g` },
+                        { label: "Carbs", value: `${vm.nutrition.carbs}g` },
+                        { label: "Fat", value: `${vm.nutrition.fat}g` },
+                      ].map((m) => (
+                        <View key={m.label} className="flex-1 items-center rounded-xl bg-background/60 py-1.5">
+                          <Text className="text-[10px] font-medium text-muted-foreground">{m.label}</Text>
+                          <Text className="mt-0.5 font-numeric text-xs font-bold tabular-nums text-foreground">{m.value}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                <View className="rounded-2xl bg-secondary p-3.5">
+                  <Text className="text-[13px] leading-5 text-foreground-secondary">{outlook.body}</Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            <View className="mt-4 flex-row gap-2.5">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onPress={() => {
+                  setOpen(false);
+                  go("/coach");
+                }}
+              >
+                Ask AI Coach
+              </Button>
+              <Button className="flex-1" onPress={() => setOpen(false)}>
+                Done
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }
