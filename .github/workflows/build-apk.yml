@@ -42,6 +42,12 @@ jobs:
       - name: Configure Android SDK
         run: echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
 
+      - name: Set release version
+        run: |
+          VERSION="1.1.${{ github.run_number }}"
+          node -e "const fs=require('fs'); for(const f of ['app.json','package.json']){const j=JSON.parse(fs.readFileSync(f,'utf8')); if(j.expo){j.expo.version='$VERSION';}else{j.version='$VERSION';} fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n');}"
+          echo "Stamped version: $VERSION"
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
         env:
