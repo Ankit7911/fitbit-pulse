@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -71,3 +71,14 @@ jobs:
           name: fitbit-pulse-arm64-apk
           path: out/fitbit-pulse-arm64.apk
           retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          NOTES=$(git log -1 --pretty=%B | head -n 5)
+          gh release create "$TAG" out/fitbit-pulse-arm64.apk \
+            --title "Fitbit $TAG" \
+            --notes "$NOTES" \
+            --latest
