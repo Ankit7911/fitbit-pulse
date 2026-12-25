@@ -12,7 +12,7 @@ import { failureText } from "@/coach/failure";
 import { i18n } from "@/i18n/config";
 import { deviceTransport, useLastCaptured } from "@/coach/session";
 import { clearCaptured, forgetMemories } from "@/coach/storage";
-import { commitMoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
+import { commitMoodLog, detectFoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
 import { EcgMark } from "@/ui/brand";
 import { cn } from "@/ui/cn";
 import { Gradient } from "@/ui/Gradient";
@@ -243,6 +243,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
   }, [messages.length, status]);
 
   const [pendingMood, setPendingMood] = useState<PendingMoodLog | null>(null);
+  const [pendingFood, setPendingFood] = useState<{ label: string } | null>(null);
   const [showLogMenu, setShowLogMenu] = useState(false);
 
   const send = (text: string) => {
@@ -253,6 +254,8 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     setShowLogMenu(false);
     const mood = detectMoodLog(t, today);
     if (mood) setPendingMood(mood);
+    const food = detectFoodLog(t);
+    if (food) setPendingFood(food);
     void sendMessage({ text: t, ...(activity && { metadata: { activity } }) });
   };
   // An at-once question (`?brief=1`, `?send=1`) is asked once.
@@ -335,6 +338,32 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
               <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: c["on-color"] }}>Save</Text>
             </Press>
             <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Dismiss mood log" onPress={() => setPendingMood(null)} className="p-1">
+              <Icon icon={X} size={16} tone="muted-foreground" />
+            </Press>
+          </View>
+        )}
+        {pendingFood && (
+          <View className="mb-2 flex-row items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2.5">
+            <View className="min-w-0 flex-1">
+              <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Log Food</Text>
+              <Text numberOfLines={1} className="text-sm font-semibold text-foreground">{pendingFood.label}</Text>
+            </View>
+            <Press
+              activeScale={0.95}
+              accessibilityRole="button"
+              accessibilityLabel="Open food logger"
+              onPress={() => {
+                haptic.tap();
+                setPendingFood(null);
+                push("/nutrition");
+              }}
+              className="flex-row items-center gap-1 rounded-lg px-3 py-1.5"
+              style={{ backgroundColor: c["answer-yes"] }}
+            >
+              <Icon icon={Check} size={14} tone="on-color" />
+              <Text className="text-xs font-bold uppercase tracking-[0.06em]" style={{ color: c["on-color"] }}>Log</Text>
+            </Press>
+            <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Dismiss food log" onPress={() => setPendingFood(null)} className="p-1">
               <Icon icon={X} size={16} tone="muted-foreground" />
             </Press>
           </View>

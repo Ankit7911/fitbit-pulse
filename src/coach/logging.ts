@@ -64,3 +64,18 @@ export function formatMoodSummary(log: PendingMoodLog): string {
   const label = MOOD_LABELS[log.level] ?? "Okay";
   return log.tags.length > 0 ? `${label} · ${log.tags.join(", ")}` : label;
 }
+
+/**
+ * Lightweight local detector for food/meal mentions sent to AI Coach
+ * (e.g., "I ate a Burger King Chicken Whopper", "had 2 boiled eggs", "lunch: dal chawal").
+ */
+export function detectFoodLog(text: string): { label: string } | null {
+  const trimmed = text.trim();
+  const match =
+    trimmed.match(/\b(?:i\s+ate|i\s+had|just\s+ate|just\s+had|ate|eating|had\s+for\s+(?:breakfast|lunch|dinner|snack))\s+(?:a\s+|an\s+|some\s+)?(.+)/i) ??
+    trimmed.match(/^(?:breakfast|lunch|dinner|snack|meal)\s*[:\-]\s*(.+)/i);
+  if (!match || !match[1]) return null;
+  const label = match[1].replace(/[.!?]+$/, "").trim().slice(0, 60);
+  if (label.length < 2) return null;
+  return { label };
+}

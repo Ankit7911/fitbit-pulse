@@ -281,6 +281,13 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
                 <View key={key} className={placed[i - 1]?.key === "alert" ? undefined : space}>{node}</View>
               );
             })}
+            <View className="mt-3">
+              <SectionShell variant="card" title="Nutrition" info={false} href="/nutrition">
+                <Text className="text-[14px] leading-5 text-foreground-secondary">
+                  View today&apos;s calories, macros, and meal log — tap to add or edit food.
+                </Text>
+              </SectionShell>
+            </View>
           </View>
         ),
         bottom: <CardButtonLink href="/edit-home" icon={Pencil} label={t("layout.edit")} />,
