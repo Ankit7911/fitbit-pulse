@@ -2,8 +2,6 @@ import { i18n } from "@/i18n/config";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Circle, Group } from "@shopify/react-native-skia";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { runOnJS } from "react-native-reanimated";
 import { clock, clockTick } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import { bandColor, clockTicks, hourTicks, paddedDomain } from "@/lib/charts";
@@ -11,13 +9,13 @@ import { ReasonPlaceholder } from "../metrics/ReasonPlaceholder";
 import { EmptyState } from "../shells/EmptyState";
 import { MetricState } from "../shells/MetricState";
 import { useOptionalShellCalendar } from "../shells/ShellStatus";
-import { alpha } from "../color";
 import { Skeleton } from "../Skeleton";
 import { Text } from "../Text";
 import { useTheme } from "../theme";
 import { ChartFigure, ChartLabel, DashedLine, GlowDot, GridLines, PlotCanvas, ScrubTick, TooltipCard, TooltipLine, xTickY, yTickX } from "./ChartFrame";
 import { areaPath, linePath, linearScale, nearestIndex, preserveStartEnd, tickTextWidth, ticksIn } from "./geometry";
-import { selectedWindow, zoomTickMinutes, type TimeWindow } from "./hrZoom";
+import { zoomTickMinutes, type TimeWindow } from "./hrZoom";
+import { PinchZoomLayer } from "./PinchZoomLayer";
 import { bandPaint, FadeFill, StrokePath } from "./paint";
 import { SpanFills, SpanHeads, zoneBands, zoneStrips, ZoneStripBars, ZoneStripLabels, type ChartSpan, type HrZone } from "./spans";
 
@@ -54,7 +52,6 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
   // unzoomed and unpinned while a live reload of the same one keeps both.
   const [pin, setPin] = useState<{ anchor: number; x: number } | null>(null);
   const [zoomState, setZoomState] = useState<{ anchor: number; window: TimeWindow } | null>(null);
-  const [selection, setSelection] = useState<{ a: number; b: number } | null>(null);
   const first = hr.points[0]?.t ?? 0;
   const last = hr.points.at(-1)?.t ?? 0;
   const x = pin?.anchor === first ? pin.x : null;
@@ -63,7 +60,12 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
   useEffect(() => {
     pointsRef.current = hr.points;
   }, [hr.points]);
-  const onZoom = useCallback((w: TimeWindow, anchor: number) => {
+  const onZoom = useCallback((w: TimeWindow | null, anchor: number) => {
+    if (!w) {
+      setPin(null);
+      setZoomState(null);
+      return;
+    }
     // A range with no reading in it has nothing to show in detail: stay where we are.
     if (!pointsRef.current.some((p) => p.t >= w.start && p.t <= w.end && p.bpm !== null)) return;
     setPin(null);
@@ -129,11 +131,6 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
           // A workout's two ends always show (interval 0); else the web's interval="preserveStartEnd" minTickGap={24}.
           const shownTicks = workout && !zoom ? tickTimes.map((t) => ({ t, x: tx(t) })) : preserveStartEnd(tickTimes.map((t) => ({ x: tx(t), size: tickTextWidth(clockTick(t, tz)) })), 0, width, 24).map((k) => ({ t: tickTimes[k.index], x: k.x }));
           const inView = (t: number) => t >= view.start && t <= view.end;
-          const sel = selection ? { lo: Math.min(Math.max(Math.min(selection.a, selection.b), x0), x1), hi: Math.min(Math.max(Math.max(selection.a, selection.b), x0), x1) } : null;
-          // The pill names the window releasing would zoom to (snapped/widened), or nothing when it would not zoom.
-          const selWindow = selection
-            ? selectedWindow(view, { x0, x1 }, selection, { start: first, end: last }, variant === "activity" ? 2 * 60_000 : undefined)
-            : null;
           const mk = (key: "hot" | "cool") => rows.map((r) => ({ x: tx(r.t), y: r[key] === null ? null : y(r[key]!) }));
           const strips = variant === "day" ? zoneStrips(hr.zones, domain, y, x1) : [];
           const valid = rows.filter((r) => r.bpm !== null);
@@ -171,23 +168,7 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
               {shownTicks.map(({ t, x }) => (
                 <ChartLabel key={t} x={x} y={xTickY(y1)} className={workout && !zoom ? "text-xs font-bold text-foreground" : undefined}>{clockTick(t, tz)}</ChartLabel>
               ))}
-              {sel && sel.hi > sel.lo && (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    left: sel.lo,
-                    top: y0,
-                    width: sel.hi - sel.lo,
-                    height: y1 - y0,
-                    backgroundColor: alpha(c["chart-cursor"], 0.3),
-                    borderLeftWidth: 2,
-                    borderRightWidth: 2,
-                    borderColor: c["chart-cursor"],
-                  }}
-                />
-              )}
-              <ZoomLayer
+              <PinchZoomLayer
                 width={width}
                 height={h}
                 x0={x0}
@@ -196,20 +177,13 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
                 viewEnd={view.end}
                 boundsStart={first}
                 boundsEnd={last}
+                isZoomed={!!zoom}
                 minSpanMs={variant === "activity" ? 2 * 60_000 : undefined}
                 onZoom={onZoom}
-                onSelection={setSelection}
                 onScrub={onScrub}
                 onTap={onTap}
                 onReset={onReset}
               />
-              {sel && sel.hi - sel.lo >= 24 && selWindow && (
-                <View pointerEvents="none" style={{ position: "absolute", left: Math.min(Math.max((sel.lo + sel.hi) / 2 - 76, x0), Math.max(x0, x1 - 152)), top: 2, width: 152, alignItems: "center" }}>
-                  <View className="rounded-full bg-secondary px-2.5 py-1">
-                    <Text className="font-numeric text-xs font-bold leading-4 text-foreground">{`${clock(selWindow.start, tz)} – ${clock(selWindow.end, tz)}`}</Text>
-                  </View>
-                </View>
-              )}
               <ScrubTick index={ai} />
               {a && a.bpm !== null && (
                 <TooltipCard x={tx(a.t)} marks={[y(a.bpm)]} width={width} height={h} title={clock(a.t, tz)}>
@@ -221,7 +195,7 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
           );
         }}
       </ChartFigure>
-      {zoom && !selection && (
+      {zoom && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={i18n.t("ui:hrChart.resetZoom")}
@@ -234,105 +208,6 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
         </Pressable>
       )}
     </View>
-  );
-}
-
-/**
- * The chart's touch layer: drag horizontally to select a time range and zoom into it on release (a vertical
- * drag still scrolls the page), hold then drag to scrub the reading under the finger (as ExplorerChart does),
- * tap to pin a reading (tap it again to clear), double-tap to reset the zoom.
- * The selection maths runs on the JS thread in `finish`, so the gesture itself only reports pixels.
- */
-function ZoomLayer({
-  width,
-  height,
-  x0,
-  x1,
-  viewStart,
-  viewEnd,
-  boundsStart,
-  boundsEnd,
-  minSpanMs,
-  onZoom,
-  onSelection,
-  onScrub,
-  onTap,
-  onReset,
-}: {
-  width: number;
-  height: number;
-  x0: number;
-  x1: number;
-  viewStart: number;
-  viewEnd: number;
-  boundsStart: number;
-  boundsEnd: number;
-  minSpanMs?: number;
-  onZoom: (w: TimeWindow, anchor: number) => void;
-  onSelection: (s: { a: number; b: number } | null) => void;
-  onScrub: (x: number | null, anchor: number) => void;
-  onTap: (x: number, anchor: number) => void;
-  onReset: () => void;
-}) {
-  const finish = useCallback(
-    (a: number, b: number) => {
-      onSelection(null);
-      const w = selectedWindow({ start: viewStart, end: viewEnd }, { x0, x1 }, { a, b }, { start: boundsStart, end: boundsEnd }, minSpanMs);
-      if (w) onZoom(w, boundsStart);
-    },
-    [x0, x1, viewStart, viewEnd, boundsStart, boundsEnd, minSpanMs, onZoom, onSelection],
-  );
-  const gesture = useMemo(
-    () =>
-      Gesture.Race(
-        Gesture.Exclusive(
-          Gesture.Tap()
-            .numberOfTaps(2)
-            .maxDuration(300)
-            .onEnd((_e, ok) => {
-              if (ok) runOnJS(onReset)();
-            }),
-          Gesture.Tap()
-            .maxDuration(300)
-            .onEnd((e, ok) => {
-              if (ok) runOnJS(onTap)(e.x, boundsStart);
-            }),
-        ),
-        Gesture.Pan()
-          .activateAfterLongPress(220)
-          .maxPointers(1)
-          .onStart((e) => {
-            runOnJS(onScrub)(e.x, boundsStart);
-          })
-          .onUpdate((e) => {
-            runOnJS(onScrub)(e.x, boundsStart);
-          })
-          .onFinalize((_e, success) => {
-            if (success) runOnJS(onScrub)(null, boundsStart);
-          }),
-        Gesture.Pan()
-          .activeOffsetX([-8, 8])
-          .failOffsetY([-14, 14])
-          .maxPointers(1)
-          .onStart((e) => {
-            runOnJS(onSelection)({ a: e.x - e.translationX, b: e.x });
-          })
-          .onUpdate((e) => {
-            runOnJS(onSelection)({ a: e.x - e.translationX, b: e.x });
-          })
-          .onEnd((e, ok) => {
-            if (ok) runOnJS(finish)(e.x - e.translationX, e.x);
-          })
-          .onFinalize((_e, success) => {
-            if (!success) runOnJS(onSelection)(null);
-          }),
-      ),
-    [finish, onSelection, onScrub, onTap, onReset, boundsStart],
-  );
-  return (
-    <GestureDetector gesture={gesture}>
-      <View style={{ position: "absolute", left: 0, top: 0, width, height }} />
-    </GestureDetector>
   );
 }
 

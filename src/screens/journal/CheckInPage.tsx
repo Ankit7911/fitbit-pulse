@@ -136,7 +136,7 @@ export function CheckInPage() {
       getScaleTags(),
       getScaleEntries(),
       getMoodForDay(request.day),
-      getSmartPrefills(request.day),
+      getSmartPrefills(request.day, store),
       store ? store.loggedEntries(fromTs, 150).catch(() => []) : Promise.resolve([]),
     ])
       .then(([r, sTags, sAll, mood, prefills, entries]) => {

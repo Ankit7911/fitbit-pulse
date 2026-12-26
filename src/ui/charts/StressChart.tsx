@@ -1,11 +1,11 @@
 import { i18n } from "@/i18n/config";
-import { useState } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, View } from "react-native";
 import { Circle } from "@shopify/react-native-skia";
 import { DATA_COLORS, STRESS_COLOR, STRESS_WORD, stressLevel } from "@/lib/bands";
 import { clock, clockTick, formatValue } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
-import { bandColor, hourTicks, type Band } from "@/lib/charts";
+import { bandColor, clockTicks, hourTicks, type Band } from "@/lib/charts";
 import { ReasonPlaceholder } from "../metrics/ReasonPlaceholder";
 import { EmptyState } from "../shells/EmptyState";
 import { MetricState } from "../shells/MetricState";
@@ -13,8 +13,10 @@ import { useOptionalShellCalendar } from "../shells/ShellStatus";
 import { Skeleton } from "../Skeleton";
 import { Text } from "../Text";
 import { useTheme } from "../theme";
-import { ChartFigure, ChartLabel, DashedLine, GlowDot, GridLines, PlotCanvas, ScrubLayer, ScrubTick, TooltipCard, TooltipLine, xTickY, yTickX } from "./ChartFrame";
+import { ChartFigure, ChartLabel, DashedLine, GlowDot, GridLines, PlotCanvas, ScrubTick, TooltipCard, TooltipLine, xTickY, yTickX } from "./ChartFrame";
 import { areaPath, equidistantPreserveStart, linePath, linearScale, nearestIndex, tickTextWidth } from "./geometry";
+import { zoomTickMinutes, type TimeWindow } from "./hrZoom";
+import { PinchZoomLayer } from "./PinchZoomLayer";
 import { bandPaint, FadeFill, StrokePath } from "./paint";
 import { SpanFills, SpanHeads, type ChartSpan } from "./spans";
 
@@ -39,75 +41,141 @@ const AXIS_H = 30;
 function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
   const { c, css } = useTheme();
   const tz = useOptionalShellCalendar()?.timeZone;
-  const [x, setX] = useState<number | null>(null);
+  const full = variant === "full";
+  const [pin, setPin] = useState<{ anchor: number; x: number } | null>(null);
+  const [zoomState, setZoomState] = useState<{ anchor: number; window: TimeWindow } | null>(null);
   const vals = s.points.flatMap((p) => (p.value === null ? [] : [p.value]));
   const top = Math.max(...vals);
   const bottom = Math.min(...vals);
   const first = s.points[0]?.t ?? 0;
   const last = s.now ?? s.points.at(-1)?.t ?? 0;
+  const boundsEnd = Math.max(last, s.points.at(-1)?.t ?? last);
+  const x = pin?.anchor === first ? pin.x : null;
+  const zoom = full && zoomState?.anchor === first ? zoomState.window : null;
+  const view = zoom ?? { start: first, end: boundsEnd };
+  const pointsRef = useRef(s.points);
+  useEffect(() => {
+    pointsRef.current = s.points;
+  }, [s.points]);
+  const onZoom = useCallback((w: TimeWindow | null, anchor: number) => {
+    if (!w) {
+      setPin(null);
+      setZoomState(null);
+      return;
+    }
+    if (!pointsRef.current.some((p) => p.t >= w.start && p.t <= w.end && p.value !== null)) return;
+    setPin(null);
+    setZoomState({ anchor, window: w });
+  }, []);
+  const onReset = useCallback(() => {
+    setPin(null);
+    setZoomState(null);
+  }, []);
+  const onScrub = useCallback((px: number | null, anchor: number) => setPin(px === null ? null : { anchor, x: px }), []);
+  const onTap = useCallback(
+    (px: number, anchor: number) => setPin((p) => (p && p.anchor === anchor && Math.abs(p.x - px) < 12 ? null : { anchor, x: px })),
+    [],
+  );
   const latest = [...s.points].reverse().find((p) => p.value !== null);
-  const full = variant === "full";
   const summary =
     latest?.value != null ? `Stress through the day, latest ${formatValue("int", latest.value)}, ${STRESS_WORD[stressLevel(latest.value)].toLowerCase()}, at ${clock(latest.t, tz)}.` : "Stress through the day.";
 
   return (
-    <ChartFigure summary={summary} height={full ? 200 : 44}>
-      {({ width, height }) => {
-        const m = full ? { top: 16, right: 8, bottom: 0, left: 0 } : { top: 4, right: 4, bottom: 4, left: 4 };
-        const x0 = m.left + (full ? 28 : 0);
-        const x1 = width - m.right;
-        const y0 = m.top;
-        const y1 = height - m.bottom - (full ? AXIS_H : 0);
-        // The web's XAxis domain is [first, now], but Recharts widens a number domain to cover the data
-        // (allowDataOverflow off), and the day's points run to midnight: the axis spans the whole day.
-        const tx = linearScale([first, Math.max(last, s.points.at(-1)?.t ?? last)], [x0, x1]);
-        const y = linearScale([0, 100], [y1, y0]);
-        const pts = s.points.map((p) => ({ x: tx(p.t), y: p.value === null ? null : y(p.value) }));
-        const ticks = full ? (s.now ? [...hourTicks(first, last, 6, tz).filter((t) => last - t >= 5 * 3_600_000), s.now] : hourTicks(first, last, 4, tz)) : [];
-        // With a "now" every tick shows (interval 0); else the web's interval="equidistantPreserveStart" minTickGap={24}.
-        const shown = s.now ? ticks : equidistantPreserveStart(ticks.map((t) => ({ x: tx(t), size: tickTextWidth(clockTick(t, tz)) })), 0, width, 24).map((i) => ticks[i]);
-        const valid = s.points.filter((p) => p.value !== null);
-        const ai = full && x !== null ? nearestIndex(valid.map((p) => tx(p.t)), x) : -1;
-        const a = ai >= 0 ? valid[ai] : null;
-        const paint = bandPaint(top, bottom, BANDS, y, css);
-        return (
-          <>
-            <PlotCanvas width={width} height={height}>
-              {full && <GridLines ys={[1, 2, 3].map(y)} x0={x0} x1={x1} />}
-              {full && <SpanFills spans={s.spans} x={tx} x0={x0} x1={x1} y0={y0} y1={y1} />}
-              {full && !!s.now && <DashedLine x1={tx(s.now)} x2={tx(s.now)} y1={y0} y2={y1} color={c["chart-cursor"]} dash={[4, 4]} />}
-              {a && <DashedLine x1={tx(a.t)} x2={tx(a.t)} y1={y0} y2={y1} color={c["chart-cursor"]} />}
-              {full && top > 0 && <FadeFill path={areaPath(pts, y1, "monotone")} color={css(bandColor(top, BANDS))} y0={y(top)} y1={y1} from={0.22} to={0} />}
-              <StrokePath path={linePath(pts, "monotone")} width={full ? 2 : 1.5} paint={paint} />
-              {/* The latest reading: a white dot, as the reference app ends its line (health-01, dashboard-08). */}
-              {latest?.value != null && <Circle cx={tx(latest.t)} cy={y(latest.value)} r={full ? 4 : 3} color={c.foreground} />}
-              {a && a.value !== null && <GlowDot x={tx(a.t)} y={y(a.value)} fill={css(DATA_COLORS[STRESS_COLOR[stressLevel(a.value)]].css)} />}
-            </PlotCanvas>
-            {full && <SpanHeads spans={s.spans} x={tx} x0={x0} x1={x1} y0={y0} iconOnly />}
-            {full &&
-              [0, 30, 60, 100].map((v) => (
-                <ChartLabel key={v} x={yTickX(x0, 4)} y={y(v)} anchor="end" w={24}>{formatValue("int", v)}</ChartLabel>
-              ))}
-            {/* The hours, then the time now in bold at the end of the line (dashboard-08), clear of the last hour. */}
-            {shown.map((t) => {
-              const isNow = t === s.now;
-              return (
-                <ChartLabel key={t} x={tx(t)} y={xTickY(y1)} anchor={isNow ? "end" : t <= first ? "start" : "middle"} className={isNow ? "font-bold text-foreground" : "font-normal"}>
-                  {clockTick(t, tz)}
-                </ChartLabel>
-              );
-            })}
-            {full && <ScrubLayer width={width} height={height} onScrub={setX} />}
-            <ScrubTick index={ai} />
-            {a && a.value !== null && (
-              <TooltipCard x={tx(a.t)} marks={[y(a.value)]} width={width} height={height} title={clock(a.t, tz)}>
-                <TooltipLine color={css(DATA_COLORS[STRESS_COLOR[stressLevel(a.value)]].css)}>{`${formatValue("int", a.value)} ${STRESS_WORD[stressLevel(a.value)]}`}</TooltipLine>
-              </TooltipCard>
-            )}
-          </>
-        );
-      }}
-    </ChartFigure>
+    <View>
+      <ChartFigure summary={summary} height={full ? 200 : 44}>
+        {({ width, height }) => {
+          const m = full ? { top: 16, right: 8, bottom: 0, left: 0 } : { top: 4, right: 4, bottom: 4, left: 4 };
+          const x0 = m.left + (full ? 28 : 0);
+          const x1 = width - m.right;
+          const y0 = m.top;
+          const y1 = height - m.bottom - (full ? AXIS_H : 0);
+          // The web's XAxis domain is [first, now], but Recharts widens a number domain to cover the data
+          // (allowDataOverflow off), and the day's points run to midnight: the axis spans the whole day.
+          const tx = linearScale([view.start, view.end], [x0, x1]);
+          const y = linearScale([0, 100], [y1, y0]);
+          const visible = zoom ? s.points.filter((p) => p.t >= view.start && p.t <= view.end) : s.points;
+          const pts = visible.map((p) => ({ x: tx(p.t), y: p.value === null ? null : y(p.value) }));
+          const ticks = full
+            ? zoom
+              ? clockTicks(view.start, view.end, zoomTickMinutes(view.end - view.start), tz)
+              : s.now
+                ? [...hourTicks(first, last, 6, tz).filter((t) => last - t >= 5 * 3_600_000), s.now]
+                : hourTicks(first, last, 4, tz)
+            : [];
+          // With a "now" every tick shows (interval 0); else the web's interval="equidistantPreserveStart" minTickGap={24}.
+          const shown = !zoom && s.now ? ticks : equidistantPreserveStart(ticks.map((t) => ({ x: tx(t), size: tickTextWidth(clockTick(t, tz)) })), 0, width, 24).map((i) => ticks[i]);
+          const valid = visible.filter((p) => p.value !== null);
+          const ai = full && x !== null ? nearestIndex(valid.map((p) => tx(p.t)), x) : -1;
+          const a = ai >= 0 ? valid[ai] : null;
+          const inView = (t: number) => t >= view.start && t <= view.end;
+          const paint = bandPaint(top, bottom, BANDS, y, css);
+          return (
+            <>
+              <PlotCanvas width={width} height={height}>
+                {full && <GridLines ys={[1, 2, 3].map(y)} x0={x0} x1={x1} />}
+                {full && <SpanFills spans={s.spans} x={tx} x0={x0} x1={x1} y0={y0} y1={y1} />}
+                {full && !!s.now && inView(s.now) && <DashedLine x1={tx(s.now)} x2={tx(s.now)} y1={y0} y2={y1} color={c["chart-cursor"]} dash={[4, 4]} />}
+                {a && <DashedLine x1={tx(a.t)} x2={tx(a.t)} y1={y0} y2={y1} color={c["chart-cursor"]} />}
+                {full && top > 0 && <FadeFill path={areaPath(pts, y1, "monotone")} color={css(bandColor(top, BANDS))} y0={y(top)} y1={y1} from={0.22} to={0} />}
+                <StrokePath path={linePath(pts, "monotone")} width={full ? 2 : 1.5} paint={paint} />
+                {/* The latest reading: a white dot, as the reference app ends its line (health-01, dashboard-08). */}
+                {latest?.value != null && inView(latest.t) && <Circle cx={tx(latest.t)} cy={y(latest.value)} r={full ? 4 : 3} color={c.foreground} />}
+                {a && a.value !== null && <GlowDot x={tx(a.t)} y={y(a.value)} fill={css(DATA_COLORS[STRESS_COLOR[stressLevel(a.value)]].css)} />}
+              </PlotCanvas>
+              {full && <SpanHeads spans={s.spans} x={tx} x0={x0} x1={x1} y0={y0} iconOnly />}
+              {full &&
+                [0, 30, 60, 100].map((v) => (
+                  <ChartLabel key={v} x={yTickX(x0, 4)} y={y(v)} anchor="end" w={24}>{formatValue("int", v)}</ChartLabel>
+                ))}
+              {/* The hours, then the time now in bold at the end of the line (dashboard-08), clear of the last hour. */}
+              {shown.map((t) => {
+                const isNow = t === s.now;
+                return (
+                  <ChartLabel key={t} x={tx(t)} y={xTickY(y1)} anchor={isNow ? "end" : t <= view.start ? "start" : "middle"} className={isNow ? "font-bold text-foreground" : "font-normal"}>
+                    {clockTick(t, tz)}
+                  </ChartLabel>
+                );
+              })}
+              {full && (
+                <PinchZoomLayer
+                  width={width}
+                  height={height}
+                  x0={x0}
+                  x1={x1}
+                  viewStart={view.start}
+                  viewEnd={view.end}
+                  boundsStart={first}
+                  boundsEnd={boundsEnd}
+                  isZoomed={!!zoom}
+                  onZoom={onZoom}
+                  onScrub={onScrub}
+                  onTap={onTap}
+                  onReset={onReset}
+                />
+              )}
+              <ScrubTick index={ai} />
+              {a && a.value !== null && (
+                <TooltipCard x={tx(a.t)} marks={[y(a.value)]} width={width} height={height} title={clock(a.t, tz)}>
+                  <TooltipLine color={css(DATA_COLORS[STRESS_COLOR[stressLevel(a.value)]].css)}>{`${formatValue("int", a.value)} ${STRESS_WORD[stressLevel(a.value)]}`}</TooltipLine>
+                </TooltipCard>
+              )}
+            </>
+          );
+        }}
+      </ChartFigure>
+      {zoom && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t("ui:hrChart.resetZoom")}
+          onPress={onReset}
+          hitSlop={8}
+          style={{ position: "absolute", left: 36, top: 2 }}
+          className="rounded-full bg-secondary px-2.5 py-1"
+        >
+          <Text className="font-numeric text-xs font-bold leading-4 text-foreground">{`${clock(zoom.start, tz)} – ${clock(zoom.end, tz)}  ×`}</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 

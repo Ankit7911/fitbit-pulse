@@ -52,3 +52,39 @@ export function zoomTickMinutes(spanMs: number): number {
   if (spanMs <= 8 * 60 * MINUTE) return 60;
   return 120;
 }
+
+/** Computes a new time window for a two-finger pinch centered at `focalX`, or null when zoomed all the way out. */
+export function pinchWindow(
+  startView: TimeWindow,
+  plot: { x0: number; x1: number },
+  focalX: number,
+  scale: number,
+  bounds: TimeWindow,
+  minSpanMs: number = MIN_ZOOM_SPAN_MS,
+): TimeWindow | null {
+  const fullSpan = bounds.end - bounds.start;
+  const viewSpan = startView.end - startView.start;
+  if (fullSpan <= 0 || viewSpan <= 0 || plot.x1 <= plot.x0 || !(scale > 0)) return null;
+  const ratio = clamp((focalX - plot.x0) / (plot.x1 - plot.x0), 0, 1);
+  const focalT = startView.start + ratio * viewSpan;
+  const nextSpan = clamp(viewSpan / scale, Math.min(minSpanMs, fullSpan), fullSpan);
+  if (nextSpan >= fullSpan * 0.96) return null;
+  let start = focalT - ratio * nextSpan;
+  start = clamp(start, bounds.start, Math.max(bounds.start, bounds.end - nextSpan));
+  const end = Math.min(bounds.end, start + nextSpan);
+  return { start, end };
+}
+
+/** Shifts a zoomed window horizontally by pixel delta `dx`, clamped within `bounds`. */
+export function panWindow(
+  startView: TimeWindow,
+  plot: { x0: number; x1: number },
+  dx: number,
+  bounds: TimeWindow,
+): TimeWindow {
+  const viewSpan = startView.end - startView.start;
+  if (viewSpan <= 0 || plot.x1 <= plot.x0) return startView;
+  const dt = (-dx / (plot.x1 - plot.x0)) * viewSpan;
+  const start = clamp(startView.start + dt, bounds.start, Math.max(bounds.start, bounds.end - viewSpan));
+  return { start, end: Math.min(bounds.end, start + viewSpan) };
+}

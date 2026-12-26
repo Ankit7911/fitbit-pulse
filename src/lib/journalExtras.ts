@@ -8,7 +8,7 @@ export const SCALE_LABELS = ["No", "Some", "A lot"] as const;
 export const MOOD_LABELS = ["Awful", "Low", "Okay", "Good", "Great"] as const;
 export const MOOD_CHIPS = ["Relaxed", "Joyful", "Focused", "Tired", "Stressed", "Anxious", "Irritable"] as const;
 
-export const MIN_PREFILL_DAYS = 5;
+export const MIN_PREFILL_DAYS = 3;
 
 const SCALE_TAGS_KEY = "fitbitpulse.journal.scaleTags";
 const SCALE_ENTRIES_KEY = "fitbitpulse.journal.scaleEntries";
@@ -83,21 +83,41 @@ export async function recordYesNoHistory(day: string, entries: Record<string, nu
 
 /**
  * Computes smart auto-prefill suggestions using the overall average/majority
- * across all logged entries once a habit has at least MIN_PREFILL_DAYS (5) days.
+ * across all logged entries (both SQLite journal history and local extras).
  */
-export async function getSmartPrefills(excludeDay: string): Promise<{
+export async function getSmartPrefills(
+  excludeDay: string,
+  store?: { allJournal: () => Promise<{ day: string; tag: string; value: number }[]> } | null,
+): Promise<{
   yesNo: Record<string, number>;
   scale: Record<string, number>;
 }> {
-  const [ynHistory, scaleAll] = await Promise.all([
+  const [ynHistory, scaleAll, dbJournal] = await Promise.all([
     readJson<YesNoHistory>(HISTORY_KEY, {}),
     getScaleEntries(),
+    store ? store.allJournal().catch(() => []) : Promise.resolve([]),
   ]);
 
-  const ynBuckets: Record<string, { sum: number; count: number }> = {};
+  const ynByDay = new Map<string, Map<string, number>>();
+  for (const row of dbJournal) {
+    if (row.day === excludeDay) continue;
+    if (row.value !== 0 && row.value !== 1) continue;
+    let m = ynByDay.get(row.day);
+    if (!m) ynByDay.set(row.day, (m = new Map()));
+    m.set(row.tag, row.value);
+  }
   for (const [day, map] of Object.entries(ynHistory)) {
     if (day === excludeDay) continue;
+    let m = ynByDay.get(day);
+    if (!m) ynByDay.set(day, (m = new Map()));
     for (const [tag, v] of Object.entries(map)) {
+      if (v === 0 || v === 1) m.set(tag, v);
+    }
+  }
+
+  const ynBuckets: Record<string, { sum: number; count: number }> = {};
+  for (const m of ynByDay.values()) {
+    for (const [tag, v] of m) {
       if (!ynBuckets[tag]) ynBuckets[tag] = { sum: 0, count: 0 };
       ynBuckets[tag].sum += v;
       ynBuckets[tag].count += 1;
