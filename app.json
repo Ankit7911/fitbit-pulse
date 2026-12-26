@@ -107,13 +107,14 @@
             "enableShrinkResourcesInReleaseBuilds": true,
             "gifEnabled": false,
             "webpEnabled": false,
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ],
       "./plugins/withHighRefreshRate.js",
       "./plugins/withAppShortcuts.js",
       "./plugins/withWidgets.js",
+      "./plugins/withReleaseSigning.js",
       "./plugins/withSentryUpload.js",
       "react-native-health-connect",
       [
