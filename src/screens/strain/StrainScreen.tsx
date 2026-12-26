@@ -84,7 +84,7 @@ export function StrainScreen() {
       title={tr("screen.title")}
       bodySkeleton={<BodySkeleton />}
       info={STRAIN_INFO}
-      dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+      dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
       onSwipe={onSwipe}
       notch
       share={s.value !== null && <ShareButton title={tr("screen.title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}

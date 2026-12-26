@@ -124,7 +124,7 @@ function Sleep({ vm, weekly, timeZone }: { vm: SleepPageVM; weekly: TrendViewVM[
         floatingAction={!coach}
         bodySkeleton={SLEEP_BODY_SKELETON}
         info={SLEEP_PAGE_INFO}
-        dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+        dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
         onSwipe={onSwipe}
         notch
         share={p.value !== null && <ShareButton title={t("title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}

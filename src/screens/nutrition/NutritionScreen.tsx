@@ -247,7 +247,7 @@ export function NutritionScreen() {
     <>
       <DetailShell
         title={t("title")}
-        dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+        dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
         onSwipe={onSwipe}
         info={{ title: t("info.title"), body: t("info.body") }}
         hero={<Today vm={vm} />}

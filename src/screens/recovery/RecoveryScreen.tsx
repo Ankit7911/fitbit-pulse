@@ -58,7 +58,7 @@ export function RecoveryScreen() {
       title={t("title")}
       bodySkeleton={<WeeklySkeleton />}
       info={RECOVERY_INFO}
-      dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+      dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
       onSwipe={onSwipe}
       notch
       share={r.value !== null && <ShareButton title={t("title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}

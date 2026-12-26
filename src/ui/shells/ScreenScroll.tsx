@@ -77,12 +77,8 @@ export function ScreenScroll({ header, top, onScroll, bottomPad, healthspan, flo
   const clearance = useBottomClearance();
   const pathname = usePathname();
   const checkIn = floatingAction && showsCheckIn(pathname);
-  // Clipping is for pushed detail screens (the perf note below). A tab root is never pushed, and on Android its detached
-  // sections keep their old place when a card above them goes (a dismissed Home card): a blank hole at the bottom.
-  // Fixed at mount: the pathname is global, so a tab root still mounted under a pushed page would turn clipping on and
-  // off as pages come and go, and Fabric then inserts views at indexes the clipped parent no longer has (a crash,
-  // "addViewAt: failed to insert view", Sentry PULSE-MOBILE-3H).
-  const [clip] = useState(() => !TAB_ROOTS.includes(pathname));
+  // Disable removeClippedSubviews on ScrollView: on Android rapid tab switches it can leave bottom sections detached/blank.
+  const clip = false;
   const { section } = useLocalSearchParams<{ section?: string }>();
   const scroll = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollViewOffset(scroll);
@@ -116,7 +112,12 @@ export function ScreenScroll({ header, top, onScroll, bottomPad, healthspan, flo
   // Content can also shrink while another screen covers this one (Edit Home hides modules, then Back): Android drops a
   // scrollTo on a covered screen, so Home came back scrolled past its new end, a blank stretch under the last card.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and a shared value; clampToEnd reads them when it runs
-  useFocusEffect(useCallback(() => clampToEnd(), []));
+  useFocusEffect(
+    useCallback(() => {
+      const id = requestAnimationFrame(() => clampToEnd());
+      return () => cancelAnimationFrame(id);
+    }, []),
+  );
   const onLayout = (e: LayoutChangeEvent) => {
     viewport.current = e.nativeEvent.layout.height;
     reveal.onLayout(e);
