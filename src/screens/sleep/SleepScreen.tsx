@@ -7,7 +7,7 @@ import { Fragment } from "react";
 import { View } from "react-native";
 import { Trans, useTranslation } from "react-i18next";
 import { clock, DAY, formatDay, hmm } from "@/lib/format";
-import { trendHref } from "@/lib/url";
+import { trendHref, stepDay } from "@/lib/url";
 import type { QueryCtx } from "@/queries/common";
 import { getSleepExtras, type SleepExtras } from "@/queries/mobileExtras";
 import { getSleep } from "@/queries/sleep";
@@ -97,8 +97,13 @@ function Sleep({ vm, weekly, timeZone }: { vm: SleepPageVM; weekly: TrendViewVM[
   const { t: coachT } = useTranslation("coach");
   const setup = useCoachSetup();
   const coach = coachReady(setup) && vm.hours.value !== null;
-  const { today } = useShellCalendar();
+  const [, setDay] = useSelectedDay();
+  const { today, firstDay } = useShellCalendar();
   const d = vm.day;
+  const onSwipe = (dir: -1 | 1) => {
+    const next = stepDay(d, dir, today, firstDay);
+    if (next !== d) setDay(next);
+  };
   const p = vm.performance;
   const dial = (
     <ScoreDial
@@ -120,6 +125,7 @@ function Sleep({ vm, weekly, timeZone }: { vm: SleepPageVM; weekly: TrendViewVM[
         bodySkeleton={SLEEP_BODY_SKELETON}
         info={SLEEP_PAGE_INFO}
         dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+        onSwipe={onSwipe}
         notch
         share={p.value !== null && <ShareButton title={t("title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
         hero={dial}

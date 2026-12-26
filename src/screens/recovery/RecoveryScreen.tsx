@@ -3,7 +3,7 @@
 import { useLocalSearchParams } from "expo-router"
 import { useTranslation } from "react-i18next"
 import { i18n } from "@/i18n/config"
-import { dayHref, parseDay, trendHref } from "@/lib/url"
+import { dayHref, parseDay, stepDay, trendHref } from "@/lib/url"
 import { DAY, formatDay } from "@/lib/format"
 import { ShareButton } from "@/ui/share/ShareButton"
 import { getRecoveryExtras } from "@/queries/mobileExtras"
@@ -14,7 +14,9 @@ import { Card } from "@/ui/Card"
 import { InsightCard } from "@/ui/metrics/InsightCard"
 import { KeyStatRow } from "@/ui/metrics/KeyStatRow"
 import { ScoreDial } from "@/ui/metrics/ScoreDial"
+import { useSelectedDay } from "@/ui/shells/DateSwitcher"
 import { DetailShell } from "@/ui/shells/DetailShell"
+import { useShellCalendar } from "@/ui/shells/ShellStatus"
 import { RECOVERY_INFO } from "@/screens/_lib/info"
 import { statProps, TodayVsLegend } from "@/screens/_lib/view"
 import { WeeklyTrends, WeeklyTrendsSkeleton } from "@/screens/trends/WeeklyTrends"
@@ -38,10 +40,16 @@ export const recoveryKey = (raw?: string) => ["recovery", raw || null] as const
 export function RecoveryScreen() {
   const { t } = useTranslation("recovery")
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
+  const [, setDay] = useSelectedDay()
+  const { firstDay } = useShellCalendar()
   const { data, error, reload } = useScreen(recoveryQuery(raw), recoveryKey(raw))
 
   if (!data) return error ? <ScreenError title={t("title")} retry={reload} /> : <RecoverySkeleton />
   const { d, today, vm, extras, weekly } = data
+  const onSwipe = (dir: -1 | 1) => {
+    const next = stepDay(d, dir, today, firstDay)
+    if (next !== d) setDay(next)
+  }
   const r = vm.recovery
   const dial = <ScoreDial variant="recovery" size="lg" value={r.value} reason={r.reason} nightsLeft={r.nightsLeft} provisional={r.provisional} tags={r.tags} />
 
@@ -51,6 +59,7 @@ export function RecoveryScreen() {
       bodySkeleton={<WeeklySkeleton />}
       info={RECOVERY_INFO}
       dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+      onSwipe={onSwipe}
       notch
       share={r.value !== null && <ShareButton title={t("title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
       hero={dial}

@@ -7,7 +7,7 @@ import { Activity, Flame } from "lucide-react-native"
 import { cardInfo } from "@/ui/shells/cardInfo"
 import { DAY, formatDay, formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
-import { activityHref, parseDay, trendHref } from "@/lib/url"
+import { activityHref, parseDay, stepDay, trendHref } from "@/lib/url"
 import { type QueryCtx, todayOf } from "@/queries/common"
 import { formatLogStrain } from "@/lib/strainScale"
 import { getStrain } from "@/queries/strain"
@@ -24,10 +24,12 @@ import { InsightCard } from "@/ui/metrics/InsightCard"
 import { KeyStatRow } from "@/ui/metrics/KeyStatRow"
 import { ScoreDial } from "@/ui/metrics/ScoreDial"
 import { ShareButton } from "@/ui/share/ShareButton"
+import { useSelectedDay } from "@/ui/shells/DateSwitcher"
 import { DetailShell } from "@/ui/shells/DetailShell"
 import { EmptyState } from "@/ui/shells/EmptyState"
 import { InfoButton } from "@/ui/shells/InfoButton"
 import { SectionShell } from "@/ui/shells/SectionShell"
+import { useShellCalendar } from "@/ui/shells/ShellStatus"
 import { STRAIN_INFO, STRAIN_TARGET_INFO } from "@/screens/_lib/info"
 import { CAPTION, hrSeries, LABEL, statProps, TodayVsLegend } from "@/screens/_lib/view"
 import { DialDetailSkeleton, Divided, ScreenError } from "@/screens/recovery/shared"
@@ -63,10 +65,16 @@ const infoFor = (id: string, title: string) => {
 export function StrainScreen() {
   const { t: tr } = useTranslation("strain")
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
+  const [, setDay] = useSelectedDay()
+  const { firstDay } = useShellCalendar()
   const { data, error, reload } = useScreen(strainQuery(raw), strainKey(raw))
 
   if (!data) return error ? <ScreenError title={tr("screen.title")} retry={reload} /> : <StrainSkeleton />
   const { d, today, timeZone, vm, weekly } = data
+  const onSwipe = (dir: -1 | 1) => {
+    const next = stepDay(d, dir, today, firstDay)
+    if (next !== d) setDay(next)
+  }
   const s = vm.strain
   const t = vm.target.value
   const dial = <ScoreDial variant="strain" size="lg" value={s.value} reason={s.reason} target={t ? [t.low, t.high] : null} extraTags={vm.soFar && s.value !== null ? ["so_far"] : undefined} />
@@ -77,6 +85,7 @@ export function StrainScreen() {
       bodySkeleton={<BodySkeleton />}
       info={STRAIN_INFO}
       dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+      onSwipe={onSwipe}
       notch
       share={s.value !== null && <ShareButton title={tr("screen.title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
       hero={dial}

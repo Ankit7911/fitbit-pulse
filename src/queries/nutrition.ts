@@ -5,6 +5,7 @@
 import { metricsWithLoggedBody } from "@/data/body";
 import { i18n } from "@/i18n/config";
 import { addDays, localMidnight } from "@/lib/time";
+import { parseDay } from "@/lib/url";
 import type { Metric } from "@/lib/reasons";
 import { balanceOf, zoneOf, type BalanceZone } from "@/nutrition/balance";
 import { BURN_DAYS, NO_CUSTOM, resolveTargets, type CustomTargets, type Targets } from "@/nutrition/targets";
@@ -77,8 +78,8 @@ export type NutritionVM = {
   /** The 7 and 30 days before today (today is still running, so it never counts in an average). */
   week: Averages;
   month: Averages;
-  /** 30 days ending today, oldest first; today's running totals are provisional. */
-  history: { day: string; kcal: number | null; protein: number | null; provisional?: true }[];
+  /** 30 days ending on the selected day, oldest first; today's running totals are provisional. */
+  history: { day: string; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; provisional?: true }[];
   /** Today's food by meal, in meal order. */
   meals: MealGroup[];
   /**
@@ -182,9 +183,10 @@ export async function getTargets(ctx: QueryCtx, custom: CustomTargets): Promise<
   return resolveTargets(custom, { weightKg, heightCm: ctx.profile.heightCm, burned });
 }
 
-/** Nutrition for today, against `custom` targets (the person's own; null fields follow Pulse's suggestion). */
-export async function getNutrition(ctx: QueryCtx, custom: CustomTargets): Promise<NutritionVM> {
-  const today = todayOf(ctx);
+/** Nutrition for `rawDay` (default today), against `custom` targets (the person's own; null fields follow Pulse's suggestion). */
+export async function getNutrition(ctx: QueryCtx, custom: CustomTargets, rawDay?: string): Promise<NutritionVM> {
+  const realToday = todayOf(ctx);
+  const { d: today } = parseDay(rawDay, realToday);
   const from = addDays(today, -30);
   const [rows, weightKg, logged, synced] = await Promise.all([
     loadDays(ctx, from, today),
@@ -238,8 +240,17 @@ export async function getNutrition(ctx: QueryCtx, custom: CustomTargets): Promis
       const r = rows.get(day);
       const kcal = r?.extra.calories_in;
       const protein = r?.extra.protein;
-      const shown = finite(kcal) || finite(protein);
-      return { day, kcal: finite(kcal) ? kcal : null, protein: finite(protein) ? protein : null, ...(day === today && shown && { provisional: true as const }) };
+      const carbs = r?.extra.carbs;
+      const fat = r?.extra.fat;
+      const shown = finite(kcal) || finite(protein) || finite(carbs) || finite(fat);
+      return {
+        day,
+        kcal: finite(kcal) ? kcal : null,
+        protein: finite(protein) ? protein : null,
+        carbs: finite(carbs) ? carbs : null,
+        fat: finite(fat) ? fat : null,
+        ...(day === realToday && shown && { provisional: true as const }),
+      };
     }),
     meals: mealGroups(entries),
     unlisted: more ? unlisted : null,

@@ -10,6 +10,7 @@ import { i18n } from "@/i18n/config";
 import { deleteLogEntry, setFoodSeparate } from "@/actions/log";
 import { DATA_COLORS } from "@/lib/bands";
 import { clock, DAY, formatDay, FORMATS } from "@/lib/format";
+import { stepDay } from "@/lib/url";
 import { TARGET_KEYS, TARGET_LIMITS } from "@/nutrition/targets";
 import { getNutrition, type Averages, type FoodItem, type NutritionVM } from "@/queries/nutrition";
 import { getNutritionImpact, type NutritionImpactVM } from "@/queries/nutritionImpact";
@@ -27,9 +28,11 @@ import { KeyStatRow } from "@/ui/metrics/KeyStatRow";
 import { CAPTION } from "@/ui/metrics/primitives";
 import { Press } from "@/ui/Press";
 import { Segmented } from "@/ui/Segmented";
+import { useSelectedDay } from "@/ui/shells/DateSwitcher";
 import { DetailShell } from "@/ui/shells/DetailShell";
 import { EmptyState } from "@/ui/shells/EmptyState";
 import { SectionShell } from "@/ui/shells/SectionShell";
+import { useShellCalendar } from "@/ui/shells/ShellStatus";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { toast } from "@/ui/Toast";
@@ -167,13 +170,14 @@ function Balance({ vm }: { vm: NutritionVM }) {
   );
 }
 
-type ChartKey = "protein" | "kcal";
+type ChartKey = "protein" | "kcal" | "carbs" | "fat";
 
 function History({ vm }: { vm: NutritionVM }) {
   const { t: tr } = useTranslation("nutrition");
   const [key, setKey] = useState<ChartKey>("protein");
-  const target = key === "protein" ? vm.targets.protein.value : vm.targets.kcal.value;
+  const target = vm.targets[key].value;
   const data = vm.history.map((h) => ({ label: h.day.slice(8), title: formatDay(h.day, DAY.short), value: h[key], highlight: h.day === vm.today }));
+  const summary = key === "kcal" ? tr("history.summaryCalories") : key === "protein" ? tr("history.summaryProtein") : `Daily ${key}`;
   return (
     <View className="gap-3">
       <Segmented
@@ -184,10 +188,12 @@ function History({ vm }: { vm: NutritionVM }) {
         options={[
           { value: "protein", label: tr("history.protein") },
           { value: "kcal", label: tr("history.calories") },
+          { value: "carbs", label: "Carbs" },
+          { value: "fat", label: "Fat" },
         ]}
       />
       {data.some((d) => d.value !== null) ? (
-        <ColumnChart summary={key === "protein" ? tr("history.summaryProtein") : tr("history.summaryCalories")} data={data} format={key === "protein" ? "int" : "grouped"} unit={key === "protein" ? "g" : "kcal"} tickEvery={7} reference={{ y: target, label: tr("history.target") }} />
+        <ColumnChart summary={summary} data={data} format={key === "kcal" ? "grouped" : "int"} unit={key === "kcal" ? "kcal" : "g"} tickEvery={7} reference={{ y: target, label: tr("history.target") }} />
       ) : (
         <EmptyState body={tr("history.empty")} />
       )}
@@ -197,19 +203,26 @@ function History({ vm }: { vm: NutritionVM }) {
 
 export function NutritionScreen() {
   const { t } = useTranslation("nutrition");
+  const [d, setDay] = useSelectedDay();
+  const { today, firstDay } = useShellCalendar();
   const { custom, ready } = useNutritionTargets();
   const { data: screenData, error, reload } = useScreen(
     async (ctx) => {
       if (!ready) return null;
-      const [vm, impact] = await Promise.all([getNutrition(ctx, custom), getNutritionImpact(ctx)]);
+      const [vm, impact] = await Promise.all([getNutrition(ctx, custom, d), getNutritionImpact(ctx)]);
       return { vm, impact };
     },
-    ["nutrition", custom, ready],
+    ["nutrition", d, custom, ready],
   );
   const vm = screenData?.vm;
   const impact: NutritionImpactVM | undefined = screenData?.impact;
   const [remove, setRemove] = useState<FoodItem | null>(null);
   const [removing, setRemoving] = useState(false);
+
+  const onSwipe = (dir: -1 | 1) => {
+    const next = stepDay(d, dir, today, firstDay);
+    if (next !== d) setDay(next);
+  };
 
   if (!vm) return error ? <ErrorView detail title={t("title")} retry={reload} /> : <DetailShell title={t("title")} loading hero={<Skeleton className="h-64 w-full rounded-2xl" />} />;
 
@@ -234,6 +247,8 @@ export function NutritionScreen() {
     <>
       <DetailShell
         title={t("title")}
+        dateSwitcher={{ mode: "day", placement: "header", steppers: false }}
+        onSwipe={onSwipe}
         info={{ title: t("info.title"), body: t("info.body") }}
         hero={<Today vm={vm} />}
         primary={

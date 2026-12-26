@@ -68,7 +68,7 @@ export function ColumnChart({ summary, data, format, unit, tickEvery = 1, refere
               {active >= 0 && <RoundedRect x={centers[active] - step / 2} y={y0} width={step} height={y1 - y0} r={0} color={alpha(c.foreground, 0.05)} />}
               {reference && <DashedLine x1={x0} x2={x1} y1={y(reference.y)} y2={y(reference.y)} color={c["chart-cursor"]} />}
               {data.map((d, i) => {
-                const fill = !any || d.highlight ? ON : c["dial-track"];
+                const fill = !any || d.highlight ? ON : alpha(ON, 0.42);
                 const bx = centers[i] - bw / 2;
                 return (
                   <Group key={i}>
@@ -87,7 +87,7 @@ export function ColumnChart({ summary, data, format, unit, tickEvery = 1, refere
             <ScrubTick index={active} />
             {a && (
               <TooltipCard x={centers[active]} marks={a.value !== null && a.value > 0 ? [y(a.value), y1] : []} gap={Math.max(12, bw / 2 + 4)} width={width} height={height} title={a.title ?? a.label}>
-                <TooltipLine color={!any || a.highlight ? ON : c["dial-track"]}>{a.value === null ? i18n.t("reasons:noData.long") : `${formatValue(format, a.value)}${unitText}`}</TooltipLine>
+                <TooltipLine color={!any || a.highlight ? ON : alpha(ON, 0.42)}>{a.value === null ? i18n.t("reasons:noData.long") : `${formatValue(format, a.value)}${unitText}`}</TooltipLine>
               </TooltipCard>
             )}
           </>
