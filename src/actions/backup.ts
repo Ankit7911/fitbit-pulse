@@ -37,6 +37,7 @@ export async function shareFullBackup(ctx: QueryCtx): Promise<ActionResult> {
     const profile = await ctx.store.getProfile();
     const journal = await ctx.store.allJournal();
     const tags = await ctx.store.journalTags();
+    const logs = await ctx.store.loggedEntries(0, 50_000).catch(() => []);
     const rawSettings = await AsyncStorage.multiGet([...BACKUP_SETTINGS]).catch(() => [] as [string, string | null][]);
     const settings = Object.fromEntries(rawSettings.flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
 
@@ -48,7 +49,7 @@ export async function shareFullBackup(ctx: QueryCtx): Promise<ActionResult> {
       profile: profile ? { ...profile, photo: null } : null,
       journal,
       tags,
-      logs: [],
+      logs: logs.filter((l) => l.source === "pulse"),
       workouts: [],
       coach: { chats: [], memories: [] },
       settings,
@@ -119,7 +120,35 @@ export async function restoreBackupFromText(ctx: QueryCtx, text: string): Promis
       }
     }
 
-    // 4. Settings (Pulse 1.1.0 format)
+    // 4. Logged entries (nutrition, water, weight, mood, spo2)
+    const rawLogs = arr(parsed.logs);
+    const logRows: Parameters<typeof ctx.store.addLoggedEntries>[0] = [];
+    for (const item of rawLogs) {
+      if (!isObj(item)) continue;
+      if (
+        typeof item.id === "string" &&
+        typeof item.type === "string" &&
+        typeof item.ts === "number" &&
+        typeof item.day === "string" &&
+        typeof item.createdAt === "number"
+      ) {
+        logRows.push({
+          id: item.id,
+          type: item.type,
+          ts: item.ts,
+          day: item.day,
+          data: item.data ?? null,
+          createdAt: item.createdAt,
+          source: item.source === "health_connect" ? "health_connect" : "pulse",
+        });
+      }
+    }
+    if (logRows.length > 0) {
+      await ctx.store.addLoggedEntries(logRows).catch(() => {});
+      restored += logRows.length;
+    }
+
+    // 5. Settings (Pulse 1.1.0 format)
     if (isObj(parsed.settings)) {
       const pairs: [string, string][] = [];
       for (const k of BACKUP_SETTINGS) {
@@ -131,7 +160,7 @@ export async function restoreBackupFromText(ctx: QueryCtx, text: string): Promis
       }
     }
 
-    // 5. Force re-score so imported profile/data recalculates with current Option B Strain
+    // 6. Force re-score so imported profile/data recalculates with current Option B Strain
     await ctx.store.putCheckpoint(null).catch(() => {});
     void rescore().catch(() => {});
 
