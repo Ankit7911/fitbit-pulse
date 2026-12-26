@@ -44,7 +44,7 @@ export type RunSyncResult = {
 };
 
 /** How long the app waits for a background run before giving up and using what is on disk. */
-export const WAIT_FOR_TASK_MS = 10 * 60_000;
+export const WAIT_FOR_TASK_MS = 15_000;
 
 let inflight: Promise<RunSyncResult> | null = null;
 /** True while a run is in flight in this runtime. */
@@ -167,7 +167,7 @@ async function runSteps(store: Store, profile: Profile, source: Source, opts: Ru
     return { ran: true, warnings, ...(unchanged && { unchanged: true as const }) };
   } finally {
     await releaseLock(opts.owner);
-    await notifyAfterRun(store, opts.timeZone);
+    void notifyAfterRun(store, opts.timeZone);
   }
 }
 

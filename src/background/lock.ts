@@ -5,8 +5,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const LOCK_KEY = "pulse.background.lock";
-/** A lock older than this is abandoned: a first 180-day import takes minutes, a killed process never releases. */
-export const LOCK_STALE_MS = 20 * 60_000;
+/** A lock older than this is abandoned: a killed background task never releases its lock. */
+export const LOCK_STALE_MS = 3 * 60_000;
 
 export type RunOwner = "app" | "task";
 export type RunLock = { owner: RunOwner; ts: number };
