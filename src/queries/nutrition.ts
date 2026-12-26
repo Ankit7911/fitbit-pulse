@@ -53,7 +53,7 @@ export type MealGroup = {
 };
 
 /** One day of the calories in vs. out chart; a side with no data is null (never a made-up zero). */
-export type BalanceDay = { day: string; kcalIn: number | null; kcalOut: number | null; zone: BalanceZone | null };
+export type BalanceDay = { day: string; kcalIn: number | null; kcalOut: number | null; net: number | null; zone: BalanceZone | null };
 
 export type CalorieBalance = {
   /** The calorie goal each day is measured against: the calorie target in force. */
@@ -61,8 +61,11 @@ export type CalorieBalance = {
   /** Today so far: eaten, burned (Health Connect's running total, so provisional) and in minus out. */
   kcalIn: Metric<number>;
   kcalOut: Metric<number>;
+  activeKcal: number | null;
+  restingKcal: number | null;
   net: number | null;
-  /** The 7 days ending today, oldest first. */
+  avgNet7: number | null;
+  /** The 7 days ending on the selected day, oldest first. */
   days: BalanceDay[];
 };
 
@@ -164,12 +167,19 @@ export function calorieBalance(rows: Map<string, DayRow>, today: string, goal: n
     const day = addDays(today, k - 6);
     const r = rows.get(day);
     const kcalIn = num(r?.extra.calories_in);
-    return { day, kcalIn, kcalOut: num(r?.metrics?.calories), zone: kcalIn === null ? null : zoneOf(kcalIn, goal) };
+    const kcalOut = num(r?.metrics?.calories);
+    return { day, kcalIn, kcalOut, net: balanceOf(kcalIn, kcalOut), zone: kcalIn === null ? null : zoneOf(kcalIn, goal) };
   });
   const t = days[6];
+  const todayRow = rows.get(today);
+  const activeRaw = num(todayRow?.extra.active_calories);
+  const activeKcal = activeRaw !== null && t.kcalOut !== null ? Math.round(Math.min(activeRaw, t.kcalOut)) : activeRaw !== null ? Math.round(activeRaw) : null;
+  const restingKcal = t.kcalOut !== null && activeKcal !== null ? Math.max(0, Math.round(t.kcalOut - activeKcal)) : null;
+  const nets = days.map((d) => d.net).filter((n): n is number => n !== null);
+  const avgNet7 = nets.length ? Math.round(nets.reduce((a, b) => a + b, 0) / nets.length) : null;
   // Today is still running, so both sides are provisional.
   const metric = (v: number | null): Metric<number> => ({ value: v, reason: v === null ? "no_data" : null, provisional: v !== null });
-  return { goal, kcalIn: metric(t.kcalIn), kcalOut: metric(t.kcalOut), net: balanceOf(t.kcalIn, t.kcalOut), days };
+  return { goal, kcalIn: metric(t.kcalIn), kcalOut: metric(t.kcalOut), activeKcal, restingKcal, net: t.net, avgNet7, days };
 }
 
 /**

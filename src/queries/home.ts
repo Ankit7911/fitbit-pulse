@@ -142,6 +142,7 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
     weeklyTeaser,
     outlook: outlookOf(ctx, row, { recovery, strain, target }, isToday),
     nutrition: nutritionOf(row),
+    calorieBalance: calorieBalanceOf(row),
     insights: isToday ? insightsOf(ctx, rows, row, day, { strain, target }) : [],
     journalWeek: journal,
     strainRecovery: Array.from({ length: 7 }, (_, k) => {
@@ -154,6 +155,17 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
       return { day: d, strain: scored ? e : null, recovery: finite(rec) ? rec : null };
     }),
   };
+}
+
+function calorieBalanceOf(row: DayRow | undefined): HomeVM["calorieBalance"] {
+  const kcalIn = finite(row?.extra.calories_in) ? Math.round(row!.extra.calories_in!) : null;
+  const kcalOut = finite(row?.metrics?.calories) ? Math.round(row!.metrics!.calories!) : null;
+  if (kcalIn === null && kcalOut === null) return null;
+  const activeRaw = finite(row?.extra.active_calories) ? Math.round(row!.extra.active_calories!) : null;
+  const activeKcal = activeRaw !== null && kcalOut !== null ? Math.min(activeRaw, kcalOut) : activeRaw;
+  const restingKcal = kcalOut !== null && activeKcal !== null ? Math.max(0, kcalOut - activeKcal) : null;
+  const net = kcalIn !== null && kcalOut !== null ? kcalIn - kcalOut : null;
+  return { kcalIn, kcalOut, net, activeKcal, restingKcal };
 }
 
 function nutritionOf(row: DayRow | undefined): HomeVM["nutrition"] {

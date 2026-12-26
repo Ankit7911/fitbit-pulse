@@ -31,6 +31,7 @@ import { Segmented } from "@/ui/Segmented";
 import { useSelectedDay } from "@/ui/shells/DateSwitcher";
 import { DetailShell } from "@/ui/shells/DetailShell";
 import { EmptyState } from "@/ui/shells/EmptyState";
+import { ScrollAnchor } from "@/ui/shells/ScreenScroll";
 import { SectionShell } from "@/ui/shells/SectionShell";
 import { useShellCalendar } from "@/ui/shells/ShellStatus";
 import { Skeleton } from "@/ui/Skeleton";
@@ -131,32 +132,78 @@ const hasDays = (vm: NutritionVM) => vm.balance.days.some((d) => d.kcalIn !== nu
 /** The balance card has something to show: today's calories in or out, or a day of the last seven. */
 const hasBalance = (vm: NutritionVM) => vm.balance.kcalIn.value !== null || vm.balance.kcalOut.value !== null || hasDays(vm);
 
-/** Calories in vs. out: today as one sentence and the balance, then seven days as bars (in by zone, out grey). */
+/** Calories in vs. out: detailed 3-tile breakdown, burn split, 7-day visual chart, and daily history rows. */
 function Balance({ vm }: { vm: NutritionVM }) {
   const { t } = useTranslation("nutrition");
-  const { goal, kcalIn, kcalOut, net, days } = vm.balance;
+  const { goal, kcalIn, kcalOut, activeKcal, restingKcal, net, avgNet7, days } = vm.balance;
   const calIn = kcalIn.value;
   const calOut = kcalOut.value;
-  const both = calIn !== null && calOut !== null;
+  const remainingGoal = calIn !== null ? Math.round(goal - calIn) : null;
   const data = days.map((d) => ({ label: formatDay(d.day, { weekday: "short" }), kcalIn: d.kcalIn, zone: d.zone, kcalOut: d.kcalOut }));
   const legend = [
     ...(["under", "in", "over"] as const).map((z) => ({ key: z, label: t(`balance.${z}`), bg: DATA_COLORS[ZONE_TOKEN[z]].bg })),
     { key: "out", label: t("balance.out"), bg: "bg-foreground/30" },
   ];
+  const weeklyKg = avgNet7 !== null ? Math.abs((avgNet7 * 7) / 7700).toFixed(2) : null;
   return (
-    <View className="gap-3">
-      <View className="gap-1">
-        {both ? (
-          <Text className="text-[17px] font-bold leading-6 tabular-nums">{t("balance.summary", { in: grouped(calIn), out: grouped(calOut) })}</Text>
-        ) : (
-          <>
-            <Text className="text-[17px] font-bold leading-6 tabular-nums">{calIn === null ? t("balance.noFood") : t("balance.calIn", { in: grouped(calIn) })}</Text>
-            <Text className="text-[17px] font-bold leading-6 tabular-nums">{calOut === null ? t("balance.noBurn") : t("balance.calOut", { out: grouped(calOut) })}</Text>
-          </>
-        )}
-        <Text className="text-sm leading-5 tabular-nums">{t("balance.goal", { goal: grouped(goal) })}</Text>
-        {net !== null && <Text className="text-sm font-semibold leading-5 tabular-nums">{net < 0 ? t("balance.deficit", { kcal: grouped(-net) }) : net > 0 ? t("balance.surplus", { kcal: grouped(net) }) : t("balance.even")}</Text>}
+    <View className="gap-4">
+      <View className="flex-row gap-2">
+        <View className="flex-1 items-center rounded-xl bg-inset py-2.5">
+          <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
+          <Text className="mt-0.5 font-numeric text-base font-bold tabular-nums text-foreground">
+            {calIn !== null ? `${grouped(calIn)}` : "—"}
+          </Text>
+          <Text className="text-[10px] text-muted-foreground">kcal</Text>
+        </View>
+        <View className="flex-1 items-center rounded-xl bg-inset py-2.5">
+          <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
+          <Text className="mt-0.5 font-numeric text-base font-bold tabular-nums text-foreground">
+            {calOut !== null ? `${grouped(calOut)}` : "—"}
+          </Text>
+          <Text className="text-[10px] text-muted-foreground">kcal</Text>
+        </View>
+        <View className="flex-1 items-center rounded-xl bg-inset py-2.5">
+          <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            {net === null ? "Net" : net <= 0 ? "Deficit" : "Surplus"}
+          </Text>
+          <Text className={cn("mt-0.5 font-numeric text-base font-bold tabular-nums", net === null ? "text-foreground" : net <= 0 ? "text-optimal-text" : "text-warning-text")}>
+            {net !== null ? `${grouped(Math.abs(net))}` : "—"}
+          </Text>
+          <Text className="text-[10px] text-muted-foreground">kcal</Text>
+        </View>
       </View>
+
+      <View className="gap-1.5 rounded-xl bg-inset p-3">
+        <View className="flex-row items-center justify-between">
+          <Text className="text-xs font-medium text-muted-foreground">Daily target</Text>
+          <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">{grouped(goal)} kcal</Text>
+        </View>
+        {remainingGoal !== null && (
+          <View className="flex-row items-center justify-between">
+            <Text className="text-xs font-medium text-muted-foreground">{remainingGoal >= 0 ? "Remaining vs. goal" : "Over goal"}</Text>
+            <Text className={cn("font-numeric text-xs font-semibold tabular-nums", remainingGoal >= 0 ? "text-optimal-text" : "text-warning-text")}>
+              {grouped(Math.abs(remainingGoal))} kcal
+            </Text>
+          </View>
+        )}
+        {restingKcal !== null && activeKcal !== null && (
+          <View className="flex-row items-center justify-between">
+            <Text className="text-xs font-medium text-muted-foreground">Burn breakdown</Text>
+            <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">
+              {grouped(restingKcal)} resting · {grouped(activeKcal)} active
+            </Text>
+          </View>
+        )}
+        {avgNet7 !== null && (
+          <View className="flex-row items-center justify-between">
+            <Text className="text-xs font-medium text-muted-foreground">7-day avg net</Text>
+            <Text className={cn("font-numeric text-xs font-semibold tabular-nums", avgNet7 <= 0 ? "text-optimal-text" : "text-warning-text")}>
+              {avgNet7 <= 0 ? `-${grouped(Math.abs(avgNet7))}` : `+${grouped(avgNet7)}`} kcal/day (~{weeklyKg} kg/wk)
+            </Text>
+          </View>
+        )}
+      </View>
+
       {hasDays(vm) && <CalorieBalanceChart summary={t("balance.chartSummary", { goal: grouped(goal) })} data={data} goal={goal} goalLabel={t("balance.goalPill")} />}
       <View className="flex-row flex-wrap gap-x-4 gap-y-1">
         {legend.map((l) => (
@@ -166,6 +213,31 @@ function Balance({ vm }: { vm: NutritionVM }) {
           </View>
         ))}
       </View>
+
+      {hasDays(vm) && (
+        <View className="gap-1.5 border-t border-border pt-3">
+          <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">7-Day History</Text>
+          {[...days].reverse().map((d) => {
+            if (d.kcalIn === null && d.kcalOut === null) return null;
+            return (
+              <View key={d.day} className="flex-row items-center justify-between py-1">
+                <Text className="w-20 text-xs font-medium text-foreground">{formatDay(d.day, { weekday: "short", day: "numeric" })}</Text>
+                <Text className="flex-1 text-right font-numeric text-xs tabular-nums text-muted-foreground">
+                  {d.kcalIn !== null ? `${grouped(d.kcalIn)} in` : "—"} · {d.kcalOut !== null ? `${grouped(Math.round(d.kcalOut))} out` : "—"}
+                </Text>
+                <Text
+                  className={cn(
+                    "w-20 text-right font-numeric text-xs font-semibold tabular-nums",
+                    d.net === null ? "text-muted-foreground" : d.net <= 0 ? "text-optimal-text" : "text-warning-text",
+                  )}
+                >
+                  {d.net === null ? "—" : d.net <= 0 ? `-${grouped(Math.abs(d.net))}` : `+${grouped(d.net)}`}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -287,9 +359,11 @@ export function NutritionScreen() {
         secondary={[
           // With no food and no burn, no balance card.
           hasBalance(vm) && (
-            <SectionShell key="balance" variant="card" title={t("balance.title")} info={{ title: t("balance.title"), body: t("balance.note") }}>
-              <Balance vm={vm} />
-            </SectionShell>
+            <ScrollAnchor key="balance" id="balance">
+              <SectionShell variant="card" title={t("balance.title")} info={{ title: t("balance.title"), body: t("balance.note") }}>
+                <Balance vm={vm} />
+              </SectionShell>
+            </ScrollAnchor>
           ),
           // Each target's basis is in the card's (i), not under its row.
           // Edit opens Settings › Goals at the nutrition targets; each row says whether it is the person's own or Pulse's.

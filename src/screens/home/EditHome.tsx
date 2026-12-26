@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { BatteryCharging, BookOpen, CalendarRange, ChartLine, HeartPulse, LayoutList, Lightbulb, Moon, Plus, ShieldCheck, Sun, TriangleAlert, Utensils, type LucideIcon } from "lucide-react-native";
+import { BatteryCharging, BookOpen, CalendarRange, ChartLine, Flame, HeartPulse, LayoutList, Lightbulb, Moon, Plus, ShieldCheck, Sun, TriangleAlert, Utensils, type LucideIcon } from "lucide-react-native";
 import { homeLayout, saveHomeLayout } from "@/actions/homeLayout";
 import { HOME_MODULES, TODAY_ONLY, type HomeModule } from "@/lib/homeLayout";
 import { i18n } from "@/i18n/config";
@@ -30,6 +30,7 @@ const ICON: Record<HomeModule, LucideIcon> = {
   tonight: Moon,
   journal: BookOpen,
   nutrition: Utensils,
+  calorieBalance: Flame,
   energy: BatteryCharging,
   dashboard: LayoutList,
   strainRecovery: ChartLine,
@@ -47,6 +48,7 @@ function moduleLabel(m: HomeModule): string {
     case "tonight": return i18n.t("home:section.tonight");
     case "journal": return i18n.t("home:section.myJournal");
     case "nutrition": return "Nutrition";
+    case "calorieBalance": return "Calorie Balance";
     case "energy": return i18n.t("home:section.energyBank");
     case "dashboard": return i18n.t("home:section.myDashboard");
     case "strainRecovery": return i18n.t("home:section.strainRecovery");

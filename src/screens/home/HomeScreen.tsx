@@ -199,6 +199,54 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
         )}
       </SectionShell>
     ),
+    calorieBalance: vm.calorieBalance && (
+      <SectionShell variant="card" title="Calorie Balance" info={false} href={at("/nutrition?section=balance")}>
+        <View className="gap-2.5">
+          <View className="flex-row gap-2">
+            <View className="flex-1 items-center rounded-xl bg-secondary py-2">
+              <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
+              <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+                {vm.calorieBalance.kcalIn !== null ? `${vm.calorieBalance.kcalIn.toLocaleString()} kcal` : "—"}
+              </Text>
+            </View>
+            <View className="flex-1 items-center rounded-xl bg-secondary py-2">
+              <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
+              <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+                {vm.calorieBalance.kcalOut !== null ? `${vm.calorieBalance.kcalOut.toLocaleString()} kcal` : "—"}
+              </Text>
+            </View>
+            <View className="flex-1 items-center rounded-xl bg-secondary py-2">
+              <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                {vm.calorieBalance.net === null ? "Net" : vm.calorieBalance.net <= 0 ? "Deficit" : "Surplus"}
+              </Text>
+              <Text
+                className={cn(
+                  "mt-0.5 font-numeric text-sm font-bold tabular-nums",
+                  vm.calorieBalance.net === null ? "text-foreground" : vm.calorieBalance.net <= 0 ? "text-optimal-text" : "text-warning-text",
+                )}
+              >
+                {vm.calorieBalance.net !== null ? `${Math.abs(vm.calorieBalance.net).toLocaleString()} kcal` : "—"}
+              </Text>
+            </View>
+          </View>
+          {vm.calorieBalance.kcalIn !== null && vm.calorieBalance.kcalOut !== null && vm.calorieBalance.kcalOut > 0 && (
+            <View className="gap-1">
+              <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                <View
+                  className={cn("h-full rounded-full", vm.calorieBalance.net != null && vm.calorieBalance.net <= 0 ? "bg-optimal" : "bg-warning")}
+                  style={{ width: `${Math.min(100, Math.round((vm.calorieBalance.kcalIn / vm.calorieBalance.kcalOut) * 100))}%` }}
+                />
+              </View>
+              {vm.calorieBalance.restingKcal !== null && vm.calorieBalance.activeKcal !== null && (
+                <Text className="text-[11px] text-muted-foreground">
+                  Burn split: {vm.calorieBalance.restingKcal.toLocaleString()} resting · {vm.calorieBalance.activeKcal.toLocaleString()} active
+                </Text>
+              )}
+            </View>
+          )}
+        </View>
+      </SectionShell>
+    ),
     energy: vm.energyBank.value && <EnergyCard eb={vm.energyBank.value} timeZone={timeZone} href={at("/health/energy")} />,
     dashboard: (
       <SectionShell variant="section" title={t("section.myDashboard")} action={<EditDashboardButton keys={dashboardKeysShown} empty={vm.dashboard.empty} />}>
