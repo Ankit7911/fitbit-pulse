@@ -148,14 +148,15 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
       c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
     }
     if (tLow.isFinite()) {
-      val rad = Math.toRadians((-90.0 + 360.0 * (tLow.coerceIn(0.0, 100.0) / 100.0)))
-      val rIn = r - 4f * k
-      val rOut = r + 4f * k
+      val tMid = if (tHigh.isFinite()) (tLow + tHigh) / 2.0 else tLow
+      val rad = Math.toRadians((-90.0 + 360.0 * (tMid.coerceIn(0.0, 100.0) / 100.0)))
+      val rIn = r - 3f * k
+      val rOut = r + 3f * k
       val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+        strokeCap = Paint.Cap.BUTT
         color = 0xFFFFFFFF.toInt()
-        strokeWidth = 2.2f * k
+        strokeWidth = 3f * k
       }
       c.drawLine(
         (cx + rIn * kotlin.math.cos(rad)).toFloat(),
