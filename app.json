@@ -114,6 +114,7 @@
       "./plugins/withHighRefreshRate.js",
       "./plugins/withAppShortcuts.js",
       "./plugins/withWidgets.js",
+      "./plugins/withReleaseSigning.js",
       "./plugins/withSentryUpload.js",
       "react-native-health-connect",
       [
