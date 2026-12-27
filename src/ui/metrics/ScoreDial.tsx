@@ -1,8 +1,11 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { i18n } from "@/i18n/config";
 import { View } from "react-native";
-
+import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Path, Polygon, RadialGradient, Stop } from "react-native-svg";
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 import { ChevronRight } from "lucide-react-native";
 import { BAND_WORD, DATA_COLORS, dialColor, recoveryBand, STRESS_COLOR, STRESS_WORD, stressLevel, type DataColor } from "@/lib/bands";
 import { dialAriaLabel, formatValue, type FormatKey, unitLabel } from "@/lib/format";
@@ -179,6 +182,16 @@ export function ScoreDial(props: ScoreDialProps) {
     return { points: pts.map((p) => `${p.x},${p.y}`).join(" "), tail: (gInner - 22) / rad, head: (gInner - 2) / rad };
   })();
 
+  const targetShare = !loading && !empty && value > 0 ? ringShare(value, r.max) : 0;
+  const fillProgress = useSharedValue(0);
+  useEffect(() => {
+    fillProgress.value = withTiming(targetShare, { duration: 420, easing: Easing.out(Easing.cubic) });
+  }, [targetShare, fillProgress]);
+  const arcLen = (ARC_SWEEP / 360) * 2 * Math.PI * fillR;
+  const animatedFillProps = useAnimatedProps(() => ({
+    strokeDashoffset: arcLen * (1 - fillProgress.value),
+  }));
+
   const ring = (
     <View accessible accessibilityRole="image" accessibilityLabel={aria} importantForAccessibility={href ? "no-hide-descendants" : "yes"} style={{ width: d, height: d }}>
       <Svg width={d} height={d}>
@@ -206,7 +219,17 @@ export function ScoreDial(props: ScoreDialProps) {
             <Path d={arcPath(rad, rad, trackR, ARC_FROM, ARC_FROM + ARC_SWEEP)} stroke={c["dial-track"]} strokeWidth={s.ring - 0.5} fill="none" />
             {target && <Path d={arcPath(rad, rad, trackR, sweepAt(target[0], 100), sweepAt(target[1], 100))} stroke={c["dial-target"]} strokeWidth={s.ring - 0.5} fill="none" />}
             {/* Fill layer: draws above the target band, so the band is covered once strain passes it. */}
-            {!loading && !empty && value > 0 && <Path d={arcPath(rad, rad, fillR, ARC_FROM, sweepAt(value, r.max))} stroke={css(r.color)} strokeWidth={s.ring} strokeLinecap="round" fill="none" />}
+            {!loading && !empty && value > 0 && (
+              <AnimatedPath
+                d={arcPath(rad, rad, fillR, ARC_FROM, ARC_FROM + ARC_SWEEP)}
+                stroke={css(r.color)}
+                strokeWidth={s.ring}
+                strokeLinecap="round"
+                fill="none"
+                strokeDasharray={[arcLen, arcLen]}
+                animatedProps={animatedFillProps}
+              />
+            )}
             {/* Strain Target tick: one white tick across the ring, above the fill. */}
             {target &&
               (() => {

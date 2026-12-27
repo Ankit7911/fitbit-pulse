@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useFocusEffect, useLocalSearchParams, usePathname } from "expo-router";
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useScrollViewOffset, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { Easing, runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useScrollViewOffset, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { Ground, HealthspanGround } from "../Ground";
+import { haptic } from "../haptics";
 import { useKeyboardInset, useRevealFocused } from "../keyboard";
 import { useTheme } from "../theme";
 import { FloatingCheckIn, showsCheckIn } from "./CheckInAction";
@@ -83,13 +84,42 @@ export function ScreenScroll({ header, top, onScroll, bottomPad, healthspan, flo
   const scroll = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollViewOffset(scroll);
   const pull = usePullToSync(offset, onRefresh);
+  const dragX = useSharedValue(0);
+  const dragOpacity = useSharedValue(1);
+  const triggerSwipe = (dir: -1 | 1) => {
+    haptic.select();
+    onSwipe?.(dir);
+    dragX.value = dir * 36;
+    dragOpacity.value = 0.55;
+    dragX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+    dragOpacity.value = withTiming(1, { duration: 220 });
+  };
+  const swipeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: dragX.value }],
+    opacity: dragOpacity.value,
+  }));
   // Later than a chart's scrub (8 px) so a drag on a chart stays a scrub; a vertical drag fails it and scrolls.
   const swipe = Gesture.Pan()
     .enabled(!!onSwipe)
-    .activeOffsetX([-30, 30])
+    .activeOffsetX([-24, 24])
     .failOffsetY([-15, 15])
+    .onUpdate((e) => {
+      dragX.value = Math.max(-72, Math.min(72, e.translationX * 0.35));
+      dragOpacity.value = Math.max(0.72, 1 - Math.abs(e.translationX) / 420);
+    })
     .onEnd((e) => {
-      if (Math.abs(e.translationX) > 60 || Math.abs(e.velocityX) > 500) runOnJS(onSwipe!)(e.translationX < 0 ? 1 : -1);
+      if (Math.abs(e.translationX) > 55 || Math.abs(e.velocityX) > 450) {
+        runOnJS(triggerSwipe)(e.translationX < 0 ? 1 : -1);
+      } else {
+        dragX.value = withSpring(0, { damping: 22, stiffness: 280 });
+        dragOpacity.value = withTiming(1, { duration: 150 });
+      }
+    })
+    .onFinalize((_e, ok) => {
+      if (!ok) {
+        dragX.value = withSpring(0, { damping: 22, stiffness: 280 });
+        dragOpacity.value = withTiming(1, { duration: 150 });
+      }
     });
   const { ref: keyboardRef, onLayout: measureKeyboard, inset: keyboardInset } = useKeyboardInset();
   const landed = useRef<string>(null);
@@ -163,9 +193,9 @@ export function ScreenScroll({ header, top, onScroll, bottomPad, healthspan, flo
           removeClippedSubviews={clip}
         >
           <AnchorContext.Provider value={register}>
-            <View ref={content} collapsable={false} removeClippedSubviews={clip}>
+            <Animated.View ref={content} collapsable={false} removeClippedSubviews={clip} style={swipeStyle}>
               {children}
-            </View>
+            </Animated.View>
           </AnchorContext.Provider>
         </Animated.ScrollView>
         </GestureDetector>
