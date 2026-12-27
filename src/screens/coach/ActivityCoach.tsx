@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { View } from "react-native"
+import Animated, { Easing, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated"
 import { ChevronDown, ChevronUp } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { EcgMark } from "@/ui/brand"
 import { cn } from "@/ui/cn"
 import { Glass } from "@/ui/Glass"
 import { Gradient } from "@/ui/Gradient"
+import { haptic } from "@/ui/haptics"
 import { Icon } from "@/ui/Icon"
 import { Text } from "@/ui/Text"
 import { useTheme } from "@/ui/theme"
@@ -42,31 +44,25 @@ export function ActivityCoach({ activity, question, setup }: { activity: CoachAc
   return <Glance key={JSON.stringify([activity, version, i18n.language, setup])} activity={activity} question={question} auto={setup?.autoAnalysis ?? true} />;
 }
 
-export function CoachFab({ question, label }: { question: string; label: string }) {
-  const inset = useSafeAreaInsets().bottom;
-  return (
-    <View pointerEvents="box-none" className="absolute right-4" style={{ bottom: Math.max(inset + 12, 24) }}>
-      <Glass radius={24} className="size-12 items-center justify-center">
-        <Press
-          activeScale={0.94}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={() => push(`/coach?q=${encodeURIComponent(question)}`)}
-          className="size-12 items-center justify-center"
-        >
-          <CoachGlyph />
-        </Press>
-      </Glass>
-    </View>
-  );
-}
-
 function Glance({ activity, question, auto }: { activity: CoachActivity; question: string; auto: boolean }) {
   const { t } = useTranslation("coach");
   const ask = t("activity.ask");
   const { kind, id } = activity;
   const [s, setS] = useState<State>({ text: null, failed: false });
   const [expanded, setExpanded] = useState(false);
+  const pulse = useSharedValue(1);
+  const loading = !s.text && auto && !s.failed;
+
+  useEffect(() => {
+    if (!loading) {
+      pulse.value = 1;
+      return;
+    }
+    pulse.value = withRepeat(withTiming(0.45, { duration: 750, easing: Easing.inOut(Easing.quad) }), -1, true);
+  }, [loading, pulse]);
+
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
+
   useEffect(() => {
     if (!auto) return;
     let live = true;
@@ -79,13 +75,19 @@ function Glance({ activity, question, auto }: { activity: CoachActivity; questio
   }, [kind, id, auto]);
   const inset = useSafeAreaInsets().bottom
   return (
-    <View pointerEvents="box-none" className="absolute left-4 right-4" style={{ bottom: Math.max(inset + 12, 24) }}>
+    <Animated.View
+      layout={LinearTransition.duration(200)}
+      pointerEvents="box-none"
+      className="absolute left-4 right-4"
+      style={{ bottom: Math.max(inset + 12, 24) }}
+    >
       <Glass radius={RADIUS["4xl"]} className="min-h-14 flex-row items-center gap-3 py-2 pl-2 pr-3">
         <Press
           activeScale={0.98}
           accessibilityRole="link"
-          accessibilityLabel={s.text ? t("activity.spokenText", { text: s.text }) : auto && !s.failed ? t("activity.spokenAnalyzing") : ask}
+          accessibilityLabel={s.text ? t("activity.spokenText", { text: s.text }) : loading ? t("activity.spokenAnalyzing") : ask}
           onPress={() => {
+            haptic.tap();
             const params = new URLSearchParams({ q: question, send: "1", [activity.kind]: activity.id, n: generateId() })
             if (s.text) params.set("preview", s.text)
             push(`/coach?${params}`)
@@ -94,9 +96,11 @@ function Glance({ activity, question, auto }: { activity: CoachActivity; questio
           className="min-w-0 flex-1 flex-row items-center gap-3"
         >
           <CoachGlyph />
-          <Text accessibilityElementsHidden className={cn("min-w-0 flex-1 text-[15px] font-medium leading-5", s.text || !auto || s.failed ? "text-foreground" : "animate-pulse text-foreground-secondary")} numberOfLines={expanded ? undefined : s.text ? 2 : undefined}>
-            {s.text ?? (auto && !s.failed ? t("activity.analyzing") : ask)}
-          </Text>
+          <Animated.View style={loading ? pulseStyle : undefined} className="min-w-0 flex-1">
+            <Text accessibilityElementsHidden className={cn("text-[15px] font-medium leading-5", s.text || !auto || s.failed ? "text-foreground" : "text-foreground-secondary")} numberOfLines={expanded ? undefined : s.text ? 2 : undefined}>
+              {s.text ?? (auto && !s.failed ? t("activity.analyzing") : ask)}
+            </Text>
+          </Animated.View>
         </Press>
         {!!s.text && (
           // Its own target: the text opens the chat, the caret shows the whole take in place.
@@ -106,12 +110,15 @@ function Glance({ activity, question, auto }: { activity: CoachActivity; questio
             accessibilityLabel={expanded ? t("activity.collapse") : t("activity.expand")}
             accessibilityState={{ expanded }}
             hitSlop={{ top: 18, bottom: 18, left: 14, right: 14 }}
-            onPress={() => setExpanded((v) => !v)}
+            onPress={() => {
+              haptic.tap();
+              setExpanded((v) => !v);
+            }}
           >
             <Icon icon={expanded ? ChevronDown : ChevronUp} size={20} tone="foreground-secondary" strokeWidth={2} />
           </Press>
         )}
       </Glass>
-    </View>
+    </Animated.View>
   )
 }

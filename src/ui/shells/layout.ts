@@ -1,5 +1,7 @@
+import { useSyncExternalStore } from "react";
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { workoutRecorder } from "@/live/workoutRecorder";
 
 /** The tab bar and the round check-in action are 62 px tall (spec §4.2). */
 export const TAB_BAR_HEIGHT = 62;
@@ -15,7 +17,8 @@ export function useTabBarBottom() {
 
 /** The room a scrolling screen leaves at its foot so its last content clears the floating bar (the web's `main` padding-bottom). */
 export function useBottomClearance() {
-  return TAB_BAR_HEIGHT + useTabBarBottom() + 24;
+  const active = useSyncExternalStore(workoutRecorder.subscribe, () => workoutRecorder.getSnapshot().active, () => workoutRecorder.getSnapshot().active);
+  return TAB_BAR_HEIGHT + useTabBarBottom() + 24 + (active ? 56 : 0);
 }
 
 /**

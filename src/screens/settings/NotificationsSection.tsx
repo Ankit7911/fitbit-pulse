@@ -365,7 +365,7 @@ function NutritionNudgesCard({ s, timeZone }: { s: Prefs; timeZone: string }) {
       <View className={cn("gap-3 py-3", ROW_RULE, (denied || !s.settings.nutritionNudges) && "opacity-disabled")} pointerEvents={denied || !s.settings.nutritionNudges ? "none" : "auto"}>
         <View className="flex-row gap-2">
           <View className="flex-1 gap-1">
-            <Text className="text-xs font-medium text-muted-foreground">Calorie target</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="text-xs font-medium text-muted-foreground">Calorie target</Text>
             <TextInput
               value={kcal}
               onChangeText={setKcal}
@@ -376,7 +376,7 @@ function NutritionNudgesCard({ s, timeZone }: { s: Prefs; timeZone: string }) {
             />
           </View>
           <View className="flex-1 gap-1">
-            <Text className="text-xs font-medium text-muted-foreground">Warn at (%)</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="text-xs font-medium text-muted-foreground">Warn at (%)</Text>
             <TextInput
               value={warnPct}
               onChangeText={setWarnPct}
@@ -387,7 +387,7 @@ function NutritionNudgesCard({ s, timeZone }: { s: Prefs; timeZone: string }) {
             />
           </View>
           <View className="flex-1 gap-1">
-            <Text className="text-xs font-medium text-muted-foreground">Protein (g)</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="text-xs font-medium text-muted-foreground">Protein (g)</Text>
             <TextInput
               value={protein}
               onChangeText={setProtein}

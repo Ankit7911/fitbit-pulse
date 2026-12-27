@@ -91,7 +91,7 @@ export function CoachSettings() {
       <View className="gap-6">
         <View className="gap-2">
           <Text className={GROUP_LABEL}>{t("settings.provider")}</Text>
-          <Card>
+          <Card className="gap-0 py-1">
             <Row first label={t("settings.provider")} value={providerLabel(setup.provider)} />
             <Row label={t("settings.model")} value={setup.model ?? ""} />
             {!!custom && <Row label={t("settings.server")} value={setup.baseUrl ?? ""} />}

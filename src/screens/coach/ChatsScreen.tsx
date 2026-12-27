@@ -92,7 +92,7 @@ export function ChatsScreen() {
             groups?.map((g) => (
               <View key={g.label} className="gap-2">
                 <Text className={GROUP_LABEL}>{t(`chats.${GROUP_KEYS[g.label]}`)}</Text>
-                <Card>
+                <Card className="gap-0 py-1">
                   {g.chats.map((chat, i) => (
                     <View key={chat.id} className={i > 0 ? "flex-row items-center border-t border-border" : "flex-row items-center"}>
                       <Press accessibilityRole="link" onPress={() => open(`/coach?c=${encodeURIComponent(chat.id)}`)} className={cn(i > 0 ? "min-h-[51px]" : "min-h-13", "flex-1 justify-center py-3 pl-4")}>

@@ -7,10 +7,14 @@ import { coachTools, sleepDigest } from "./tools";
 import { defaultTexts } from "./texts";
 import { allowRequest, reportCoach, type CoachModel } from "./transport";
 
-export type CoachActivity = { kind: "workout" | "sleep" | "nap"; id: string };
+export type CoachActivity = { kind: "workout" | "sleep" | "nap" | "strain" | "recovery"; id: string };
 export type GlanceDeps = { ctx: () => QueryCtx | null; model: () => Promise<CoachModel | null>; allow?: () => boolean; memory?: () => Promise<CoachMemoryRow[] | null> };
 
 export async function activityFacts(ctx: QueryCtx, activity: CoachActivity): Promise<unknown | null> {
+  if (activity.kind === "strain" || activity.kind === "recovery") {
+    const day = await coachTools(ctx).get_day.execute!({ day: activity.id }, { toolCallId: "selected-day", messages: [], context: {} });
+    return day ? { kind: activity.kind, day: activity.id, ...day } : null;
+  }
   if (activity.kind === "workout") {
     const [result, extras] = await Promise.all([
       coachTools(ctx).get_activity.execute!({ id: activity.id }, { toolCallId: "selected-activity", messages: [], context: {} }),

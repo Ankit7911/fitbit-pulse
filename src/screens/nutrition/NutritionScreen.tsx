@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/screens/settings/controls";
 import { useScreen } from "@/screens/useScreen";
 import { actionCtx, dataChanged } from "@/state/app";
 import { useNutritionTargets } from "@/state/nutrition";
+import { AnimatedBar } from "@/ui/AnimatedBar";
 import { Button } from "@/ui/Button";
 import { CalorieBalanceChart, ZONE_TOKEN } from "@/ui/charts/CalorieBalanceChart";
 import { ColumnChart } from "@/ui/charts/ColumnChart";
@@ -159,32 +160,32 @@ function Balance({ vm }: { vm: NutritionVM }) {
         options={(["cut", "maintain", "gain"] as const).map((m) => ({ value: m, label: CALORIE_GOAL_LABELS[m] }))}
       />
       <View className="flex-row gap-2">
-        <View className="flex-1 items-center rounded-xl bg-inset py-2.5">
-          <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
-          <Text className="mt-0.5 font-numeric text-base font-bold tabular-nums text-foreground">
+        <View className="flex-1 items-center rounded-lg bg-inset py-2.5">
+          <Text numberOfLines={1} className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
+          <Text numberOfLines={1} className="mt-0.5 font-numeric text-base font-bold tabular-nums text-foreground">
             {calIn !== null ? `${grouped(calIn)}` : "—"}
           </Text>
           <Text className="text-[10px] text-muted-foreground">kcal</Text>
         </View>
-        <View className="flex-1 items-center rounded-xl bg-inset py-2.5">
-          <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
-          <Text className="mt-0.5 font-numeric text-base font-bold tabular-nums text-foreground">
+        <View className="flex-1 items-center rounded-lg bg-inset py-2.5">
+          <Text numberOfLines={1} className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
+          <Text numberOfLines={1} className="mt-0.5 font-numeric text-base font-bold tabular-nums text-foreground">
             {calOut !== null ? `${grouped(calOut)}` : "—"}
           </Text>
           <Text className="text-[10px] text-muted-foreground">kcal</Text>
         </View>
-        <View className="flex-1 items-center rounded-xl bg-inset py-2.5">
-          <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <View className="flex-1 items-center rounded-lg bg-inset py-2.5">
+          <Text numberOfLines={1} className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
             {net === null ? "Net" : net <= 0 ? "Deficit" : "Surplus"}
           </Text>
-          <Text className={cn("mt-0.5 font-numeric text-base font-bold tabular-nums", net === null ? "text-foreground" : netOnTarget ? "text-optimal-text" : "text-warning-text")}>
+          <Text numberOfLines={1} className={cn("mt-0.5 font-numeric text-base font-bold tabular-nums", net === null ? "text-foreground" : netOnTarget ? "text-optimal-text" : "text-warning-text")}>
             {net !== null ? `${grouped(Math.abs(net))}` : "—"}
           </Text>
           <Text className="text-[10px] text-muted-foreground">kcal</Text>
         </View>
       </View>
 
-      <View className="gap-1.5 rounded-xl bg-inset p-3">
+      <View className="gap-1.5 rounded-lg bg-inset p-3">
         <View className="flex-row items-center justify-between">
           <Text className="text-xs font-medium text-muted-foreground">Daily target</Text>
           <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">{grouped(goal)} kcal</Text>
@@ -310,7 +311,19 @@ export function NutritionScreen() {
     if (next !== d) setDay(next);
   };
 
-  if (!vm) return error ? <ErrorView detail title={t("title")} retry={reload} /> : <DetailShell title={t("title")} loading hero={<Skeleton className="h-64 w-full rounded-2xl" />} />;
+  if (!vm)
+    return error ? (
+      <ErrorView detail title={t("title")} retry={reload} />
+    ) : (
+      <DetailShell
+        title={t("title")}
+        dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
+        loading
+        hero={<Skeleton className="h-64 w-full rounded-2xl" />}
+        primary={<Skeleton className="h-12 w-full rounded-full" />}
+        secondary={[<Skeleton key="b" className="h-44 w-full rounded-2xl" />]}
+      />
+    );
 
   const confirmRemove = async () => {
     if (!remove) return;
@@ -394,9 +407,7 @@ export function NutritionScreen() {
                       {water !== null ? `${grouped(water)} / 2,500 ml` : "0 / 2,500 ml"}
                     </Text>
                   </View>
-                  <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                    <View className="h-full rounded-full bg-brand" style={{ width: `${waterPct}%` }} />
-                  </View>
+                  <AnimatedBar pct={waterPct} barClassName="bg-brand" trackClassName="h-2 w-full bg-secondary" />
                 </View>
                 <View className="gap-1">
                   <View className="flex-row items-center justify-between">
@@ -405,9 +416,7 @@ export function NutritionScreen() {
                       {fiberVal !== null ? `${grams(fiberVal)} / 30 g` : "0 / 30 g"}
                     </Text>
                   </View>
-                  <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                    <View className="h-full rounded-full bg-optimal" style={{ width: `${fiberPct}%` }} />
-                  </View>
+                  <AnimatedBar pct={fiberPct} barClassName="bg-optimal" trackClassName="h-2 w-full bg-secondary" />
                 </View>
               </View>
             </SectionShell>
@@ -449,9 +458,9 @@ export function NutritionScreen() {
                     const fmt = (v: number | null, unit: string) => (v === null ? "--" : `${v > 0 ? "+" : ""}${v}${unit}`);
                     return (
                       <View key={r.key} className={cn("gap-1", i > 0 && "border-t border-border pt-3")}>
-                        <View className="flex-row items-baseline justify-between">
-                          <Text className="text-sm font-semibold text-foreground">{r.label}</Text>
-                          <Text className={CAPTION}>Higher (≥{r.median}{r.unit}) vs lower · {r.days}d</Text>
+                        <View className="flex-row items-baseline justify-between gap-2">
+                          <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-foreground">{r.label}</Text>
+                          <Text numberOfLines={1} className={CAPTION}>Higher (≥{r.median}{r.unit}) vs lower · {r.days}d</Text>
                         </View>
                         <Text className="text-xs leading-5 text-foreground-secondary tabular-nums">
                           Recovery {fmt(r.recoveryDelta, "%")} · HRV {fmt(r.hrvDelta, "ms")} · RHR {fmt(r.rhrDelta, " bpm")} · Sleep {fmt(r.sleepDelta, "%")}

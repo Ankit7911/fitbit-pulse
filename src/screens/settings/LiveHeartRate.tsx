@@ -281,7 +281,7 @@ function BandState() {
     );
   if (showsLive(live))
     return (
-      <View accessibilityRole="summary" className="flex-row items-center gap-4 rounded-xl bg-foreground/[0.04] p-4">
+      <View accessibilityRole="summary" className="flex-row items-center gap-4 rounded-lg bg-inset p-4">
         <View className="size-13 items-center justify-center rounded-xl bg-fill-faint">
           <BeatingHeart bpm={live.bpm ?? 60} live={live.status === "live"} size={26} />
         </View>

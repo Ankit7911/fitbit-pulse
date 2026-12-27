@@ -67,9 +67,8 @@ export function Opening({ ready }: { ready: boolean }) {
     );
   }, [ready, laidOut, reduce, up, down, glow, shown]);
 
-  const upProps = useAnimatedProps(() => ({ y: 4.5 + up.value }));
-  const downProps = useAnimatedProps(() => ({ y: 8.5 + down.value }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: GLOW_PEAK * glow.value, transform: [{ scale: 1 + 0.06 * glow.value }] }));
+  const ecgStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.09 * glow.value }] }));
   const overlayStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
 
   if (done || (reduce && ready && laidOut)) return null;
@@ -93,7 +92,7 @@ export function Opening({ ready }: { ready: boolean }) {
           <Circle cx={GLOW / 2} cy={GLOW / 2} r={GLOW / 2} fill="url(#opening-glow)" />
         </Svg>
       </Animated.View>
-      <View style={{ width: BOX, height: BOX, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View style={[{ width: BOX, height: BOX, alignItems: "center", justifyContent: "center" }, ecgStyle]}>
         <Svg viewBox="0 0 36 22" width={68} height={42}>
           <Defs>
             <RadialGradient id="ecg-grad" cx="50%" cy="50%" r="60%">
@@ -110,7 +109,7 @@ export function Opening({ ready }: { ready: boolean }) {
             strokeLinejoin="round"
           />
         </Svg>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

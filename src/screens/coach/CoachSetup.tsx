@@ -107,9 +107,15 @@ export function ConnectProvider({ current, onSaved }: { current: CoachSetup; onS
         <TextField accessibilityLabel={t("setup.keyLabel")} value={key} onChangeText={setKey} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={500} placeholder={current.last4 && current.provider === provider ? `••••${current.last4}` : t("setup.keyPlaceholder")} />
       </Field>
       {!!p.keyUrl && (
-        <Text accessibilityRole="link" onPress={() => void Linking.openURL(p.keyUrl!).catch(() => {})} className="-mt-3 text-[13px] font-semibold text-coach-text">
-          {t("setup.getKey", { provider: p.label })}
-        </Text>
+        <Press
+          activeScale={0.97}
+          hitSlop={8}
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(p.keyUrl!).catch(() => {})}
+          className="-mt-3 self-start py-1"
+        >
+          <Text className="text-[13px] font-semibold text-coach-text">{t("setup.getKey", { provider: p.label })}</Text>
+        </Press>
       )}
       <Field label={t("setup.modelLabel")} hint={t("setup.modelHint")}>
         <TextField accessibilityLabel={t("setup.modelLabel")} value={model} onChangeText={setModel} autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={120} />

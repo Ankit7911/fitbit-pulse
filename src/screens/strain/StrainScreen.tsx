@@ -6,7 +6,7 @@ import { useLocalSearchParams } from "expo-router"
 import { Activity, Flame } from "lucide-react-native"
 import { coachReady } from "@/coach/providers"
 import { useCoachSetup } from "@/coach/session"
-import { CoachFab } from "@/screens/coach/ActivityCoach"
+import { ActivityCoach } from "@/screens/coach/ActivityCoach"
 import { cardInfo } from "@/ui/shells/cardInfo"
 import { DAY, formatDay, formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
@@ -70,7 +70,8 @@ export function StrainScreen() {
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
   const [, setDay] = useSelectedDay()
   const { firstDay } = useShellCalendar()
-  const coach = coachReady(useCoachSetup())
+  const setup = useCoachSetup()
+  const coach = coachReady(setup)
   const { data, error, reload } = useScreen(strainQuery(raw), strainKey(raw))
 
   if (!data) return error ? <ScreenError title={tr("screen.title")} retry={reload} /> : <StrainSkeleton />
@@ -135,9 +136,10 @@ export function StrainScreen() {
         footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
       />
       {coach && (
-        <CoachFab
-          label="Ask Coach about strain"
+        <ActivityCoach
+          activity={{ kind: "strain", id: d }}
           question={`How is my strain (${s.value !== null ? formatLogStrain(s.value) : "today"}) looking for ${d}?`}
+          setup={setup}
         />
       )}
     </View>

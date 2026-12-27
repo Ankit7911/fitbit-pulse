@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { Group, RoundedRect } from "@shopify/react-native-skia";
 import { DATA_COLORS } from "@/lib/bands";
 import { FORMATS } from "@/lib/format";
@@ -28,7 +29,8 @@ export function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summar
   const [x, setX] = useState<number | null>(null);
   const margin = { top: 8, right: labelGutter([goalLabel], 12), bottom: 0, left: 12 };
   return (
-    <ChartFigure summary={summary} height={HEIGHT}>
+    <Animated.View entering={FadeInDown.duration(220)}>
+      <ChartFigure summary={summary} height={HEIGHT}>
       {({ width, height }) => {
         const [x0, x1] = [margin.left, width - margin.right];
         const [y0, y1] = [margin.top, height - AXIS_H];
@@ -86,6 +88,7 @@ export function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summar
           </>
         );
       }}
-    </ChartFigure>
+      </ChartFigure>
+    </Animated.View>
   );
 }

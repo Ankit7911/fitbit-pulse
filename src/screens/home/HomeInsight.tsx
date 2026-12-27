@@ -9,7 +9,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Check } from "lucide-react-native";
 import { CARD_CLASS, CardFill, useCardStyle } from "@/ui/Card";
 import { haptic } from "@/ui/haptics";
@@ -119,7 +119,7 @@ export function HomeInsight({
     AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify({ day, keys })).catch(() => {});
   };
   return (
-    <View accessibilityLabel={t("insights.label")} className={cn(className, several && "pb-2")}>
+    <Animated.View entering={FadeIn.duration(200)} layout={LinearTransition.duration(200)} accessibilityLabel={t("insights.label")} className={cn(className, several && "pb-2")}>
       {several && <View accessibilityElementsHidden className="absolute inset-x-5 bottom-0 h-8 rounded-b-2xl bg-card-peek" />}
       {/* The reference app's card: text inset 20 px, the counter pill 8 px from the top and right corner (spec §11 F6). */}
       <View className={`${CARD_CLASS} p-5 pr-12`} style={shadow}>
@@ -151,6 +151,6 @@ export function HomeInsight({
           <Text className="font-numeric text-[13px] font-semibold leading-4 tabular-nums text-foreground-secondary">{n}</Text>
         </Press>
       </View>
-    </View>
+    </Animated.View>
   );
 }

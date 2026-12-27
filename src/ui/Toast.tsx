@@ -6,11 +6,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import Animated, { FadeInUp, FadeOutDown } from "react-native-reanimated";
+import { usePathname } from "expo-router";
 import { CircleCheck, OctagonX } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { workoutRecorder } from "@/live/workoutRecorder";
 import { haptic } from "./haptics";
 import { Icon } from "./Icon";
 import { usePanelStyle } from "./Panel";
+import { TAB_BAR_HEIGHT, TAB_ROOTS, useTabBarBottom } from "./shells/layout";
 import { Text } from "./Text";
 import { DURATION } from "./motion";
 
@@ -47,7 +50,12 @@ export const toast = {
 export function ToastHost() {
   const t = useSyncExternalStore(subscribe, () => current);
   const panel = usePanelStyle({ ring: null, shadow: "toast" });
-  const bottom = useSafeAreaInsets().bottom + 16;
+  const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const tabBottom = useTabBarBottom();
+  const liveWorkout = useSyncExternalStore(workoutRecorder.subscribe, () => workoutRecorder.getSnapshot().active, () => workoutRecorder.getSnapshot().active);
+  const onTabRoot = TAB_ROOTS.includes(pathname);
+  const bottom = onTabRoot ? TAB_BAR_HEIGHT + tabBottom + 12 + (liveWorkout ? 56 : 0) : insets.bottom + 16;
   // One message at a time: each replaces the last, and clears itself after 4 s.
   useEffect(() => {
     if (!t) return;

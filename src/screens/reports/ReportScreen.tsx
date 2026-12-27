@@ -71,7 +71,7 @@ function PeriodSwitcher({ vm }: { vm: ReportVM }) {
   return (
     <View className="h-9 flex-row items-center self-center rounded-full bg-secondary">
       {step(vm.prev, "prev")}
-      <Text className="min-w-24 whitespace-nowrap px-3 text-center text-[11px] font-bold uppercase leading-4 tracking-[0.1em] tabular-nums">{periodLabel(vm.kind, vm.start, vm.end)}</Text>
+      <Text numberOfLines={1} className="min-w-24 px-3 text-center text-[11px] font-bold uppercase leading-4 tracking-[0.1em] tabular-nums">{periodLabel(vm.kind, vm.start, vm.end)}</Text>
       {step(vm.next, "next")}
     </View>
   );
@@ -258,9 +258,9 @@ export default function ReportScreen() {
                     { label: "Avg Carbs", value: vm.nutrition.carbs != null ? `${vm.nutrition.carbs} g` : "—" },
                     { label: "Avg Fat", value: vm.nutrition.fat != null ? `${vm.nutrition.fat} g` : "—" },
                   ].map((item) => (
-                    <View key={item.label} className="min-w-[46%] flex-1 rounded-xl bg-secondary px-3 py-2.5">
-                      <Text className="text-[11px] font-medium text-muted-foreground">{item.label}</Text>
-                      <Text className="mt-0.5 text-[16px] font-bold tabular-nums text-foreground">{item.value}</Text>
+                    <View key={item.label} className="min-w-[46%] flex-1 rounded-lg bg-inset px-3 py-2.5">
+                      <Text numberOfLines={1} className="text-[11px] font-medium text-muted-foreground">{item.label}</Text>
+                      <Text numberOfLines={1} className="mt-0.5 text-[16px] font-bold tabular-nums text-foreground">{item.value}</Text>
                     </View>
                   ))}
                   </View>
@@ -287,7 +287,7 @@ export default function ReportScreen() {
                       </View>
                       <View accessibilityElementsHidden className="flex-row items-center gap-4">
                         <ScoreDial variant="recovery" size="sm" value={b.recovery} />
-                        <View className="w-12 items-end">
+                        <View className="min-w-12 items-end">
                           <Text className="font-numeric text-xl font-bold leading-6 tabular-nums text-strain-text">{formatValue("pct", b.strain)}</Text>
                           <Text className={CAPTION}>{t("page.strain")}</Text>
                         </View>

@@ -1,11 +1,14 @@
 import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Modal, ScrollView, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
 import { Trans, useTranslation } from "react-i18next";
 import { i18n } from "@/i18n/config";
 import { recoveryBand, STRESS_WORD } from "@/lib/bands";
 import { formatLogStrain } from "@/lib/strainScale";
+import { AnimatedBar } from "@/ui/AnimatedBar";
 import { Button } from "@/ui/Button";
 import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Pencil, Sun, TriangleAlert, X } from "lucide-react-native";
 import { isDashboardKey } from "@/lib/dashboard";
@@ -207,11 +210,11 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
               ].map((m) => {
                 const pct = m.target > 0 ? Math.min(100, Math.round((m.val / m.target) * 100)) : 0;
                 return (
-                  <View key={m.label} className="flex-1 items-center rounded-xl bg-secondary px-1.5 py-2">
-                    <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{m.label}</Text>
-                    <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">{m.value}</Text>
-                    <View className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-background/60">
-                      <View className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                  <View key={m.label} className="flex-1 items-center rounded-lg bg-inset px-1.5 py-2">
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{m.label}</Text>
+                    <Text numberOfLines={1} className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">{m.value}</Text>
+                    <View className="mt-1.5 w-full">
+                      <AnimatedBar pct={pct} trackClassName="h-1 w-full bg-background/60" />
                     </View>
                   </View>
                 );
@@ -236,23 +239,24 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
         <SectionShell variant="card" title="Calorie Balance" info={false} href={at("/nutrition?section=balance")}>
           <View className="gap-2.5">
             <View className="flex-row gap-2">
-              <View className="flex-1 items-center rounded-xl bg-secondary py-2">
-                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
-                <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+              <View className="flex-1 items-center rounded-lg bg-inset py-2">
+                <Text numberOfLines={1} className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
+                <Text numberOfLines={1} className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
                   {vm.calorieBalance.kcalIn !== null ? `${vm.calorieBalance.kcalIn.toLocaleString()} kcal` : "—"}
                 </Text>
               </View>
-              <View className="flex-1 items-center rounded-xl bg-secondary py-2">
-                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
-                <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+              <View className="flex-1 items-center rounded-lg bg-inset py-2">
+                <Text numberOfLines={1} className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
+                <Text numberOfLines={1} className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
                   {vm.calorieBalance.kcalOut !== null ? `${vm.calorieBalance.kcalOut.toLocaleString()} kcal` : "—"}
                 </Text>
               </View>
-              <View className="flex-1 items-center rounded-xl bg-secondary py-2">
-                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              <View className="flex-1 items-center rounded-lg bg-inset py-2">
+                <Text numberOfLines={1} className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
                   {vm.calorieBalance.net === null ? "Net" : vm.calorieBalance.net <= 0 ? "Deficit" : "Surplus"}
                 </Text>
                 <Text
+                  numberOfLines={1}
                   className={cn(
                     "mt-0.5 font-numeric text-sm font-bold tabular-nums",
                     vm.calorieBalance.net === null ? "text-foreground" : onTarget ? "text-optimal-text" : "text-warning-text",
@@ -264,12 +268,11 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
             </View>
             {vm.calorieBalance.kcalIn !== null && vm.calorieBalance.kcalOut !== null && vm.calorieBalance.kcalOut > 0 && (
               <View className="gap-1">
-                <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                  <View
-                    className={cn("h-full rounded-full", onTarget ? "bg-optimal" : "bg-warning")}
-                    style={{ width: `${Math.min(100, Math.round((vm.calorieBalance.kcalIn / vm.calorieBalance.kcalOut) * 100))}%` }}
-                  />
-                </View>
+                <AnimatedBar
+                  pct={Math.round((vm.calorieBalance.kcalIn / vm.calorieBalance.kcalOut) * 100)}
+                  barClassName={onTarget ? "bg-optimal" : "bg-warning"}
+                  trackClassName="h-2 w-full bg-inset"
+                />
                 {vm.calorieBalance.restingKcal !== null && vm.calorieBalance.activeKcal !== null && (
                   <Text className="text-[11px] text-muted-foreground">
                     Burn split: {vm.calorieBalance.restingKcal.toLocaleString()} resting · {vm.calorieBalance.activeKcal.toLocaleString()} active
@@ -426,6 +429,8 @@ function ActivitiesCard({ vm, recorded, at, timeZone }: { vm: HomePageVM; record
 
 function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; vm: HomePageVM }) {
   const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const cardStyle = useCardStyle();
   const [open, setOpen] = useState(false);
   const review = outlook.kind === "review";
   const glyph = review ? Moon : Sun;
@@ -456,8 +461,13 @@ function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; v
       </GradientBanner>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View className="flex-1 justify-end bg-black/60 p-4">
-          <View className="max-h-[85%] rounded-3xl border border-border bg-card p-5">
+        <View className="flex-1 justify-end bg-black/60 px-4 pt-4" style={{ paddingBottom: Math.max(insets.bottom + 12, 16) }}>
+          <Animated.View
+            entering={FadeInDown.duration(220)}
+            className="max-h-[85%] overflow-hidden rounded-3xl p-5"
+            style={cardStyle}
+          >
+            <CardFill />
             <View className="flex-row items-center justify-between gap-3">
               <View className="flex-row items-center gap-2.5">
                 <Icon icon={glyph} size={22} tone="foreground" strokeWidth={1.75} />
@@ -467,6 +477,7 @@ function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; v
                 activeScale={0.92}
                 accessibilityRole="button"
                 accessibilityLabel="Close review"
+                hitSlop={10}
                 onPress={() => setOpen(false)}
                 className="size-8 items-center justify-center rounded-full bg-secondary"
               >
@@ -477,19 +488,19 @@ function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; v
             <ScrollView className="mt-4" showsVerticalScrollIndicator={false}>
               <View className="gap-3">
                 <View className="flex-row gap-2">
-                  <View className="flex-1 items-center rounded-2xl bg-secondary px-2 py-3">
+                  <View className="flex-1 items-center rounded-lg bg-inset px-2 py-3">
                     <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Sleep</Text>
                     <Text className="mt-1 font-numeric text-xl font-bold tabular-nums text-foreground">
                       {sleepVal != null ? `${Math.round(sleepVal)}%` : "—"}
                     </Text>
                   </View>
-                  <View className="flex-1 items-center rounded-2xl bg-secondary px-2 py-3">
+                  <View className="flex-1 items-center rounded-lg bg-inset px-2 py-3">
                     <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Recovery</Text>
                     <Text className={cn("mt-1 font-numeric text-xl font-bold tabular-nums", recColor)}>
                       {recVal != null ? `${Math.round(recVal)}%` : "—"}
                     </Text>
                   </View>
-                  <View className="flex-1 items-center rounded-2xl bg-secondary px-2 py-3">
+                  <View className="flex-1 items-center rounded-lg bg-inset px-2 py-3">
                     <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Strain</Text>
                     <Text className="mt-1 font-numeric text-xl font-bold tabular-nums text-foreground">
                       {strainVal != null ? formatLogStrain(strainVal) : "—"}
@@ -502,19 +513,19 @@ function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; v
 
                 {(hrvVal != null || rhrVal != null || stressVal != null) && (
                   <View className="flex-row gap-2">
-                    <View className="flex-1 rounded-2xl bg-secondary px-3 py-2.5">
+                    <View className="flex-1 rounded-lg bg-inset px-3 py-2.5">
                       <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">HRV</Text>
                       <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
                         {hrvVal != null ? `${Math.round(hrvVal)} ms` : "—"}
                       </Text>
                     </View>
-                    <View className="flex-1 rounded-2xl bg-secondary px-3 py-2.5">
+                    <View className="flex-1 rounded-lg bg-inset px-3 py-2.5">
                       <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">RHR</Text>
                       <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
                         {rhrVal != null ? `${Math.round(rhrVal)} bpm` : "—"}
                       </Text>
                     </View>
-                    <View className="flex-1 rounded-2xl bg-secondary px-3 py-2.5">
+                    <View className="flex-1 rounded-lg bg-inset px-3 py-2.5">
                       <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Stress</Text>
                       <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
                         {stressVal ? STRESS_WORD[stressVal.level] : "—"}
@@ -524,7 +535,7 @@ function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; v
                 )}
 
                 {vm.nutrition && (
-                  <View className="gap-1.5 rounded-2xl bg-secondary p-3">
+                  <View className="gap-1.5 rounded-lg bg-inset p-3">
                     <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Nutrition</Text>
                     <View className="flex-row gap-2">
                       {[
@@ -533,16 +544,16 @@ function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; v
                         { label: "Carbs", value: `${vm.nutrition.carbs}g` },
                         { label: "Fat", value: `${vm.nutrition.fat}g` },
                       ].map((m) => (
-                        <View key={m.label} className="flex-1 items-center rounded-xl bg-background/60 py-1.5">
-                          <Text className="text-[10px] font-medium text-muted-foreground">{m.label}</Text>
-                          <Text className="mt-0.5 font-numeric text-xs font-bold tabular-nums text-foreground">{m.value}</Text>
+                        <View key={m.label} className="flex-1 items-center rounded-md bg-background/60 py-1.5">
+                          <Text numberOfLines={1} className="text-[10px] font-medium text-muted-foreground">{m.label}</Text>
+                          <Text numberOfLines={1} className="mt-0.5 font-numeric text-xs font-bold tabular-nums text-foreground">{m.value}</Text>
                         </View>
                       ))}
                     </View>
                   </View>
                 )}
 
-                <View className="rounded-2xl bg-secondary p-3.5">
+                <View className="rounded-lg bg-inset p-3.5">
                   <Text className="text-[13px] leading-5 text-foreground-secondary">{outlook.body}</Text>
                 </View>
               </View>
@@ -563,7 +574,7 @@ function DayBanner({ outlook, vm }: { outlook: NonNullable<HomeVM["outlook"]>; v
                 Done
               </Button>
             </View>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </>

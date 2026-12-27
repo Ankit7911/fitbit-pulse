@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { coachReady } from "@/coach/providers"
 import { useCoachSetup } from "@/coach/session"
 import { i18n } from "@/i18n/config"
-import { CoachFab } from "@/screens/coach/ActivityCoach"
+import { ActivityCoach } from "@/screens/coach/ActivityCoach"
 import { dayHref, parseDay, stepDay, trendHref } from "@/lib/url"
 import { DAY, formatDay } from "@/lib/format"
 import { ShareButton } from "@/ui/share/ShareButton"
@@ -46,7 +46,8 @@ export function RecoveryScreen() {
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
   const [, setDay] = useSelectedDay()
   const { firstDay } = useShellCalendar()
-  const coach = coachReady(useCoachSetup())
+  const setup = useCoachSetup()
+  const coach = coachReady(setup)
   const { data, error, reload } = useScreen(recoveryQuery(raw), recoveryKey(raw))
 
   if (!data) return error ? <ScreenError title={t("title")} retry={reload} /> : <RecoverySkeleton />
@@ -86,9 +87,10 @@ export function RecoveryScreen() {
         footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
       />
       {coach && (
-        <CoachFab
-          label="Ask Coach about recovery"
+        <ActivityCoach
+          activity={{ kind: "recovery", id: d }}
           question={`How is my recovery (${r.value !== null ? `${Math.round(r.value)}%` : "today"}) looking for ${d}?`}
+          setup={setup}
         />
       )}
     </View>

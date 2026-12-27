@@ -98,7 +98,7 @@ function Tile({ k, vm }: { k: LogKind; vm: LogVM }) {
             {t.sub}
           </Text>
         )}
-        <Text className="text-[13px] font-semibold leading-[18px]">{label}</Text>
+        <Text numberOfLines={1} className="text-[13px] font-semibold leading-[18px]">{label}</Text>
       </View>
     </Press>
   );
@@ -107,7 +107,7 @@ function Tile({ k, vm }: { k: LogKind; vm: LogVM }) {
 export function LogTiles({ vm }: { vm: LogVM }) {
   const { t } = useTranslation("journal");
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={104} decelerationRate="fast" accessibilityLabel={t("tiles.scroll")} className="-mx-4" contentContainerClassName="gap-2 px-4 pb-1">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={120} decelerationRate="fast" accessibilityLabel={t("tiles.scroll")} className="-mx-4" contentContainerClassName="gap-2 px-4 pb-1">
       {vm.kinds.map((k) => (
         <Tile key={k} k={k} vm={vm} />
       ))}

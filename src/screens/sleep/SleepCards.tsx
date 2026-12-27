@@ -21,7 +21,7 @@ import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { INSET_ROW } from "@/ui/Card";
 
-const BAR = "h-3.5 rounded-[3px]";
+const BAR = "h-3.5 rounded-xs";
 const signed = (min: number, sign: "+" | "−") => `${sign}${hmm(Math.abs(min))}`;
 const NUM_LG = "font-numeric text-lg font-bold leading-6 tabular-nums";
 

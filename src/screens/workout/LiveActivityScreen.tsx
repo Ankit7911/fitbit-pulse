@@ -151,14 +151,20 @@ export function LiveActivityScreen() {
       </ScrollView>
 
       {/* The foot: Pause or Resume, and Finish. */}
-      <View className="flex-row gap-3 border-t border-border px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
-        {!!state.error && <Text accessibilityLiveRegion="assertive" className="absolute inset-x-4 -top-7 text-center text-[13px] text-destructive">{t(`recorder.errors.${state.error}`, { defaultValue: t("recorder.errors.commandFailed") })}</Text>}
-        <Press accessibilityRole="button" disabled={state.busy} onPress={toggle} className={cn("h-13 flex-1 items-center justify-center rounded-full", paused ? "bg-strain" : "bg-secondary", state.busy && "opacity-45")}>
-          <Text className={cn("text-[14px]", CAPS, paused ? "text-on-strain" : "text-foreground")}>{t(paused ? "live.resume" : "live.pause")}</Text>
-        </Press>
-        <Press accessibilityRole="button" disabled={state.busy} onPress={() => setAsk("finish")} className={cn("h-13 flex-1 items-center justify-center rounded-full", paused ? "bg-secondary" : "bg-strain", state.busy && "opacity-45")}>
-          <Text className={cn("text-[14px]", CAPS, paused ? "text-foreground" : "text-on-strain")}>{t("live.finish")}</Text>
-        </Press>
+      <View className="border-t border-border px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
+        {!!state.error && (
+          <Text accessibilityLiveRegion="assertive" className="mb-2 text-center text-[13px] text-destructive">
+            {t(`recorder.errors.${state.error}`, { defaultValue: t("recorder.errors.commandFailed") })}
+          </Text>
+        )}
+        <View className="flex-row gap-3">
+          <Press accessibilityRole="button" disabled={state.busy} onPress={toggle} className={cn("h-13 flex-1 items-center justify-center rounded-full", paused ? "bg-strain" : "bg-secondary", state.busy && "opacity-45")}>
+            <Text className={cn("text-[14px]", CAPS, paused ? "text-on-strain" : "text-foreground")}>{t(paused ? "live.resume" : "live.pause")}</Text>
+          </Press>
+          <Press accessibilityRole="button" disabled={state.busy} onPress={() => setAsk("finish")} className={cn("h-13 flex-1 items-center justify-center rounded-full", paused ? "bg-secondary" : "bg-strain", state.busy && "opacity-45")}>
+            <Text className={cn("text-[14px]", CAPS, paused ? "text-foreground" : "text-on-strain")}>{t("live.finish")}</Text>
+          </Press>
+        </View>
       </View>
 
       {/* Under 2 minutes the import drops a workout (MIN_EXERCISE_SEC), so a short one can only be kept going or discarded. */}

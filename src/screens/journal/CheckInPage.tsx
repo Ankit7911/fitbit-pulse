@@ -392,7 +392,7 @@ export function CheckInPage() {
                     className="flex-1 items-center justify-center rounded-lg py-2"
                     style={{ backgroundColor: on ? c["answer-yes"] : c["fill-pressed"] }}
                   >
-                    <Text className="text-[11px] font-semibold" style={{ color: on ? c["on-color"] : c.foreground }}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="text-[11px] font-semibold" style={{ color: on ? c["on-color"] : c.foreground }}>
                       {mLabel}
                     </Text>
                   </Press>
@@ -439,7 +439,7 @@ export function CheckInPage() {
                 size="sm"
                 onPress={() => {
                   haptic.tap();
-                  push("/nutrition");
+                  push(request.day === today ? "/food" : `/food?d=${request.day}`);
                 }}
               >
                 Log food
@@ -467,6 +467,7 @@ export function CheckInPage() {
                           <Text className="min-w-0 flex-1 text-[17px] leading-6">{t.question}</Text>
                           <Press
                             activeScale={0.95}
+                            hitSlop={10}
                             accessibilityRole="button"
                             accessibilityLabel={isScale ? "Switch to Yes/No" : "Switch to slider"}
                             onPress={() => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, Image, ScrollView, Share, TextInput, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { useChat } from "@ai-sdk/react";
@@ -63,9 +64,18 @@ export function CoachMark({ size }: { size: number }) {
 
 /** A caption with a coach-blue dot: tool progress, "Thinking…", a tool that failed. */
 function Caption({ live, children }: { live?: boolean; children: string }) {
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    if (!live) {
+      pulse.value = 1;
+      return;
+    }
+    pulse.value = withRepeat(withTiming(0.35, { duration: 700, easing: Easing.inOut(Easing.quad) }), -1, true);
+  }, [live, pulse]);
+  const dotStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
   return (
     <View className="min-h-6 flex-row items-center gap-2" accessibilityLiveRegion={live ? "polite" : "none"}>
-      <View className={cn("size-1.5 rounded-full bg-coach", live && "animate-pulse")} />
+      <Animated.View style={live ? dotStyle : undefined} className="size-1.5 rounded-full bg-coach" />
       <Text className="text-[13px] leading-[18px] text-muted-foreground">{children}</Text>
     </View>
   );
@@ -702,16 +712,16 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
         {showLogMenu && (
           <View className="mb-2 flex-row gap-2">
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => void snapMeal()} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text className="text-xs font-semibold text-foreground">Snap Meal</Text>
+              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Snap Meal</Text>
             </Press>
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push("/nutrition"); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text className="text-xs font-semibold text-foreground">Nutrition</Text>
+              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Nutrition</Text>
             </Press>
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); setInput("Today my mood is "); inputRef.current?.focus(); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text className="text-xs font-semibold text-foreground">Mood</Text>
+              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Mood</Text>
             </Press>
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push(`/checkin?d=${today}`); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text className="text-xs font-semibold text-foreground">Journal</Text>
+              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Journal</Text>
             </Press>
           </View>
         )}
@@ -759,15 +769,15 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             returnKeyType="send"
             onSubmitEditing={() => send(input)}
             cursorColor={c.coach}
-            className="max-h-40 min-h-11 flex-1 py-2.5 pl-1.5 text-[16px] leading-6 text-foreground"
+            className="max-h-40 min-h-10 min-w-0 flex-1 py-2 pl-1.5 text-[16px] leading-6 text-foreground"
           />
           {busy ? (
-            <Press accessibilityRole="button" accessibilityLabel={t("chat.stop")} onPress={() => void stop()} className="size-11 items-center justify-center rounded-full bg-secondary">
+            <Press accessibilityRole="button" accessibilityLabel={t("chat.stop")} onPress={() => void stop()} className="size-10 items-center justify-center rounded-full bg-secondary">
               <Icon icon={Square} size={14} />
             </Press>
           ) : (
-            <Press accessibilityRole="button" accessibilityLabel={t("chat.send")} disabled={!input.trim()} onPress={() => send(input)} className={cn("size-11 items-center justify-center rounded-full bg-primary", !input.trim() && "opacity-40")}>
-              <Icon icon={ArrowUp} size={20} tone="primary-foreground" strokeWidth={2.25} />
+            <Press accessibilityRole="button" accessibilityLabel={t("chat.send")} disabled={!input.trim()} onPress={() => send(input)} className={cn("size-10 items-center justify-center rounded-full bg-primary", !input.trim() && "opacity-40")}>
+              <Icon icon={ArrowUp} size={18} tone="primary-foreground" strokeWidth={2.25} />
             </Press>
           )}
         </View>
