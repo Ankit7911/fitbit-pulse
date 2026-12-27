@@ -10,13 +10,13 @@
   android:paddingVertical="12dp">
 
   <FrameLayout
-    android:layout_width="40dp"
-    android:layout_height="40dp"
+    android:layout_width="44dp"
+    android:layout_height="44dp"
     android:background="@drawable/pulse_widget_coach_ring">
 
     <ImageView
-      android:layout_width="22dp"
-      android:layout_height="16dp"
+      android:layout_width="24dp"
+      android:layout_height="18dp"
       android:layout_gravity="center"
       android:contentDescription="@string/pulse_widget_coach"
       android:scaleType="fitCenter"
@@ -37,7 +37,7 @@
       android:maxLines="1"
       android:text="AI Coach"
       android:textColor="#FFFFFF"
-      android:textSize="14sp"
+      android:textSize="16sp"
       android:textStyle="bold" />
 
     <TextView
@@ -48,6 +48,6 @@
       android:maxLines="1"
       android:text="Ask or snap"
       android:textColor="#9AA4AD"
-      android:textSize="12sp" />
+      android:textSize="13sp" />
   </LinearLayout>
 </LinearLayout>
