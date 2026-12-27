@@ -1,5 +1,8 @@
+import { useEffect } from "react";
 import { i18n } from "@/i18n/config";
 import { View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { DURATION, EASE } from "../motion";
 
 import { DATA_COLORS, ZONE_COLOR, type DataColor } from "@/lib/bands";
 import { durationWords, hmm } from "@/lib/format";
@@ -117,7 +120,7 @@ function Rows({ zones, note, noteLink, keepEmpty }: { zones: ZoneRow[]; note?: s
                 </Text>
               </View>
               <Hatch accessibilityElementsHidden className="h-3 rounded-xs">
-                <View className={cn("absolute inset-y-0 left-0 rounded-xs", color ? color.bg : "bg-foreground")} style={{ width: total ? `${(z.seconds / total) * 100}%` : 0 }} />
+                <ZoneBarFill pct={total ? (z.seconds / total) * 100 : 0} colorClass={color ? color.bg : "bg-foreground"} />
                 {/* Your typical range for this kind of activity: a lit band between two dashed ticks, over the bar. */}
                 {z.typical && (
                   <View
@@ -132,6 +135,16 @@ function Rows({ zones, note, noteLink, keepEmpty }: { zones: ZoneRow[]; note?: s
       </View>
     </View>
   );
+}
+
+function ZoneBarFill({ pct, colorClass }: { pct: number; colorClass: string }) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const w = useSharedValue(0);
+  useEffect(() => {
+    w.value = withTiming(clamped, { duration: DURATION.base, easing: EASE.outExpo });
+  }, [clamped, w]);
+  const style = useAnimatedStyle(() => ({ width: `${w.value}%` }));
+  return <Animated.View className={cn("absolute inset-y-0 left-0 rounded-xs", colorClass)} style={style} />;
 }
 
 /** Where the zones came from: an (i) that opens it, with the link as the card's button (spec §6, info button). */

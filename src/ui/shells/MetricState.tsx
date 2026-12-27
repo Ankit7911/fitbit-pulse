@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { normalizeReason, type Metric, type MetricTag, type ReasonCode } from "@/lib/reasons";
 import { ReasonPlaceholder } from "../metrics/ReasonPlaceholder";
+import { DURATION } from "../motion";
 
 export type MetricMeta = { provisional: boolean; tags: MetricTag[]; nightsLeft?: number };
 
@@ -31,5 +33,5 @@ export function MetricState<T>({ metric, skeleton, empty, reasonSize = "md", ren
     const reason = broken ? "no_data" : normalizeReason(metric.reason);
     return <>{renderReason ? renderReason(reason, meta) : <ReasonPlaceholder reason={reason} nightsLeft={metric.nightsLeft} size={reasonSize} />}</>;
   }
-  return <>{children(metric.value, meta)}</>;
+  return <Animated.View entering={FadeIn.duration(DURATION.fast)}>{children(metric.value, meta)}</Animated.View>;
 }

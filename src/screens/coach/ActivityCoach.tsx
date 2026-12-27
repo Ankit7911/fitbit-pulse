@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { View } from "react-native"
 import Animated, { Easing, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated"
-import { ChevronDown, ChevronUp } from "lucide-react-native"
+import { ChevronUp } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { EcgMark } from "@/ui/brand"
 import { cn } from "@/ui/cn"
@@ -10,6 +10,7 @@ import { Glass } from "@/ui/Glass"
 import { Gradient } from "@/ui/Gradient"
 import { haptic } from "@/ui/haptics"
 import { Icon } from "@/ui/Icon"
+import { DURATION, EASE } from "@/ui/motion"
 import { Text } from "@/ui/Text"
 import { useTheme } from "@/ui/theme"
 import { deviceActivityGlance } from "@/coach/session"
@@ -62,6 +63,9 @@ function Glance({ activity, question, auto }: { activity: CoachActivity; questio
   }, [loading, pulse]);
 
   const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: withTiming(expanded ? "180deg" : "0deg", { duration: DURATION.fast, easing: EASE.standard }) }],
+  }), [expanded]);
 
   useEffect(() => {
     if (!auto) return;
@@ -76,7 +80,7 @@ function Glance({ activity, question, auto }: { activity: CoachActivity; questio
   const inset = useSafeAreaInsets().bottom
   return (
     <Animated.View
-      layout={LinearTransition.duration(200)}
+      layout={LinearTransition.duration(DURATION.base)}
       pointerEvents="box-none"
       className="absolute left-4 right-4"
       style={{ bottom: Math.max(inset + 12, 24) }}
@@ -115,7 +119,9 @@ function Glance({ activity, question, auto }: { activity: CoachActivity; questio
               setExpanded((v) => !v);
             }}
           >
-            <Icon icon={expanded ? ChevronDown : ChevronUp} size={20} tone="foreground-secondary" strokeWidth={2} />
+            <Animated.View style={chevronStyle}>
+              <Icon icon={ChevronUp} size={20} tone="foreground-secondary" strokeWidth={2} />
+            </Animated.View>
           </Press>
         )}
       </Glass>

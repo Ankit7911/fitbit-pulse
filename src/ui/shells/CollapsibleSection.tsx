@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { ChevronDown } from "lucide-react-native";
 import { cn } from "../cn";
 import { haptic } from "../haptics";
 import { Icon } from "../Icon";
 import { Text } from "../Text";
-import { DURATION } from "../motion";
+import { DURATION, EASE } from "../motion";
 
 export type CollapsibleSectionProps = {
   /** Stable id: the section's key (the web keeps its open state in a cookie under it). */
@@ -27,9 +27,9 @@ export type CollapsibleSectionProps = {
  */
 export function CollapsibleSection({ id, title, defaultOpen = true, action, className, children, onToggle }: CollapsibleSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: withTiming(open ? "0deg" : "-90deg", { duration: DURATION.fast }) }] }), [open]);
+  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: withTiming(open ? "0deg" : "-90deg", { duration: DURATION.fast, easing: EASE.standard }) }] }), [open]);
   return (
-    <View className={cn("min-w-0", className)}>
+    <Animated.View layout={LinearTransition.duration(DURATION.base)} className={cn("min-w-0", className)}>
       <View className={cn("min-h-[34px] flex-row items-center justify-between gap-3", open && "mb-3")}>
         <Pressable
           accessibilityRole="button"
@@ -51,7 +51,7 @@ export function CollapsibleSection({ id, title, defaultOpen = true, action, clas
         </Pressable>
         {!!action && <View className="shrink-0 flex-row items-center gap-3">{action}</View>}
       </View>
-      {open && children}
-    </View>
+      {open && <Animated.View entering={FadeIn.duration(DURATION.fast)}>{children}</Animated.View>}
+    </Animated.View>
   );
 }

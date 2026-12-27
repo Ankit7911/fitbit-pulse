@@ -4,7 +4,7 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { Modal, Pressable, TextInput, View, type TextInputProps } from "react-native";
-import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, withTiming } from "react-native-reanimated";
+import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { Check, ChevronDown, type LucideIcon } from "lucide-react-native";
 import { FACES } from "@/ui/fontClasses";
 import { alpha } from "@/ui/color";
@@ -12,6 +12,7 @@ import { cn } from "@/ui/cn";
 import { haptic } from "@/ui/haptics";
 import { Icon } from "@/ui/Icon";
 import { Button } from "@/ui/Button";
+import { EASE } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { usePanelStyle } from "@/ui/Panel";
 import { ring as ringLayer, useShadow } from "@/ui/shadow";
@@ -272,9 +273,15 @@ export function Switch({ value, onValueChange, disabled, label }: { value: boole
 
 /** The web's Progress (h-1.5 on bg-muted, the fill bg-primary). */
 export function ProgressBar({ value, label }: { value: number; label: string }) {
+  const clamped = Math.max(0, Math.min(100, value));
+  const w = useSharedValue(0);
+  useEffect(() => {
+    w.value = withTiming(clamped, { duration: DURATION.base, easing: EASE.outExpo });
+  }, [clamped, w]);
+  const style = useAnimatedStyle(() => ({ width: `${w.value}%` }));
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now: Math.round(value) }} className={cn("h-1.5 w-full overflow-hidden bg-muted", BAR_CORNERS)}>
-      <View className="h-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <Animated.View className="h-full bg-primary" style={style} />
     </View>
   );
 }
@@ -310,41 +317,46 @@ export function ConfirmDialog({
 }) {
   const { t } = useTranslation();
   const panel = usePanelStyle({ ring: "border", shadow: null });
+  const scale = useSharedValue(0.97);
   useEffect(() => {
+    scale.value = open ? withTiming(1, { duration: DURATION.base, easing: EASE.outExpo }) : 0.97;
     if (open && confirmVariant === "outline") haptic.warning();
-  }, [open, confirmVariant]);
+  }, [open, confirmVariant, scale]);
+  const cardScale = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => !pending && onCancel()} statusBarTranslucent navigationBarTranslucent>
       <Pressable accessibilityLabel={t("actions.close")} accessible={false} onPress={() => !pending && onCancel()} className="flex-1 items-center justify-center bg-dim-strong px-4">
-        <Pressable accessible={false} onPress={() => {}} className="w-full max-w-sm overflow-hidden rounded-xl bg-popover" style={panel}>
-          <View className="gap-4 p-4">
-            <View className="gap-2">
-              <Text accessibilityRole="header" className="text-base font-medium leading-[16px]">
-                {title}
-              </Text>
-              <Text className="text-sm leading-5 text-muted-foreground">{description}</Text>
+        <Animated.View style={[{ width: "100%", maxWidth: 384 }, cardScale]}>
+          <Pressable accessible={false} onPress={() => {}} className="w-full overflow-hidden rounded-xl bg-popover" style={panel}>
+            <View className="gap-4 p-4">
+              <View className="gap-2">
+                <Text accessibilityRole="header" className="text-base font-medium leading-[16px]">
+                  {title}
+                </Text>
+                <Text className="text-sm leading-5 text-muted-foreground">{description}</Text>
+              </View>
+              {!!error && (
+                <Text accessibilityRole="alert" className="text-xs font-medium leading-4 text-recovery-red-text">
+                  {error}
+                </Text>
+              )}
             </View>
-            {!!error && (
-              <Text accessibilityRole="alert" className="text-xs font-medium leading-4 text-recovery-red-text">
-                {error}
-              </Text>
-            )}
-          </View>
-          <View className="flex-col-reverse gap-2 border-t border-border bg-muted/50 p-4">
-            <Button variant="secondary" onPress={onCancel} disabled={pending}>
-              {t("actions.cancel")}
-            </Button>
-            {confirmVariant === "primary" ? (
-              <Button onPress={onConfirm} disabled={pending}>
-                {pending ? pendingLabel : confirmLabel}
+            <View className="flex-col-reverse gap-2 border-t border-border bg-muted/50 p-4">
+              <Button variant="secondary" onPress={onCancel} disabled={pending}>
+                {t("actions.cancel")}
               </Button>
-            ) : (
-              <Button variant="outline" haptic textClassName="text-recovery-red-text" onPress={onConfirm} disabled={pending}>
-                {pending ? pendingLabel : confirmLabel}
-              </Button>
-            )}
-          </View>
-        </Pressable>
+              {confirmVariant === "primary" ? (
+                <Button onPress={onConfirm} disabled={pending}>
+                  {pending ? pendingLabel : confirmLabel}
+                </Button>
+              ) : (
+                <Button variant="outline" haptic textClassName="text-recovery-red-text" onPress={onConfirm} disabled={pending}>
+                  {pending ? pendingLabel : confirmLabel}
+                </Button>
+              )}
+            </View>
+          </Pressable>
+        </Animated.View>
       </Pressable>
     </Modal>
   );

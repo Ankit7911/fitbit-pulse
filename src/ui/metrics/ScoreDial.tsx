@@ -24,6 +24,7 @@ import { ARC_FROM, ARC_SWEEP } from "./MiniRing";
 import { capTrim, type TagKind } from "./primitives";
 import { push } from "../navigate";
 import { Press } from "../Press";
+import { EASE } from "../motion";
 import { BAR_CORNERS } from "@/ui/radius";
 
 export type DialSize = "sm" | "md" | "lg";
@@ -185,7 +186,7 @@ export function ScoreDial(props: ScoreDialProps) {
   const targetShare = !loading && !empty && value > 0 ? ringShare(value, r.max) : 0;
   const fillProgress = useSharedValue(0);
   useEffect(() => {
-    fillProgress.value = withTiming(targetShare, { duration: 420, easing: Easing.out(Easing.cubic) });
+    fillProgress.value = withTiming(targetShare, { duration: 360, easing: EASE.outExpo });
   }, [targetShare, fillProgress]);
   const arcLen = (ARC_SWEEP / 360) * 2 * Math.PI * fillR;
   const animatedFillProps = useAnimatedProps(() => ({

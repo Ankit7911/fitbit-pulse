@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, Image, ScrollView, Share, TextInput, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import { DURATION, EASE } from "@/ui/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { useChat } from "@ai-sdk/react";
@@ -710,7 +711,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
           </View>
         )}
         {showLogMenu && (
-          <View className="mb-2 flex-row gap-2">
+          <Animated.View entering={FadeIn.duration(DURATION.fast)} className="mb-2 flex-row gap-2">
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => void snapMeal()} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
               <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Snap Meal</Text>
             </Press>
@@ -723,7 +724,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push(`/checkin?d=${today}`); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
               <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Journal</Text>
             </Press>
-          </View>
+          </Animated.View>
         )}
         <View className="flex-row items-end gap-1 rounded-[28px] border border-border bg-card p-1.5">
           <Press
@@ -736,7 +737,9 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             }}
             className="size-10 items-center justify-center rounded-full bg-secondary"
           >
-            <Icon icon={showLogMenu ? X : Plus} size={18} />
+            <Animated.View style={{ transform: [{ rotate: showLogMenu ? "45deg" : "0deg" }] }}>
+              <Icon icon={Plus} size={18} />
+            </Animated.View>
           </Press>
           <Press
             activeScale={0.94}

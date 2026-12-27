@@ -3,9 +3,10 @@
 // (app)/sleep/SleepCards.tsx. Left out: the Sleep Stress card (`FEATURES.sleepStress`, off until Pulse scores stress
 // during sleep). The consistency card's dashed lines are drawn in pixels once the plot is measured: the web scales a 100 x 100
 // path with `vector-effect: non-scaling-stroke`, which react-native-svg has no equivalent of.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { deltaTone } from "@/lib/bands";
 import { hmm } from "@/lib/format";
@@ -17,6 +18,7 @@ import { Gradient } from "@/ui/Gradient";
 import { Hatch } from "@/ui/Hatch";
 import { CAPTION, DeltaMark, LABEL } from "@/ui/metrics/primitives";
 import { ReasonPlaceholder } from "@/ui/metrics/ReasonPlaceholder";
+import { DURATION, EASE } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { INSET_ROW } from "@/ui/Card";
@@ -66,7 +68,17 @@ export function HoursVsNeed({ vm }: { vm: Pick<SleepVM, "hoursVsNeed" | "summary
   const h = m.value;
   const stat = vm.summary.find((k) => k.key === "hours");
   const scale = Math.max(h.asleepMin, h.needMin, 1);
-  const pct = (min: number) => `${Math.min(100, (min / scale) * 100)}%` as const;
+  const pctNum = (min: number) => Math.min(100, (min / scale) * 100);
+  const asleepW = useSharedValue(0);
+  const needW = useSharedValue(0);
+  const asleepPct = pctNum(h.asleepMin);
+  const needPct = pctNum(h.needMin);
+  useEffect(() => {
+    asleepW.value = withTiming(asleepPct, { duration: DURATION.base, easing: EASE.outExpo });
+    needW.value = withTiming(needPct, { duration: DURATION.base, easing: EASE.outExpo });
+  }, [asleepPct, needPct, asleepW, needW]);
+  const asleepStyle = useAnimatedStyle(() => ({ width: `${asleepW.value}%` }));
+  const needStyle = useAnimatedStyle(() => ({ width: `${needW.value}%` }));
   const { baselineMin, strainMin, debtMin, napMin } = h.parts;
   // The need builds left to right: the healthy minimum fading in, then recent strain, then sleep debt.
   const parts = [
@@ -84,15 +96,15 @@ export function HoursVsNeed({ vm }: { vm: Pick<SleepVM, "hoursVsNeed" | "summary
             <Text className={NUM_LG}>{hmm(h.asleepMin)}</Text>
           </View>
           {/* The reference app's bar fades in from the track to sleep blue at the night's length. */}
-          <View accessibilityElementsHidden className={cn("overflow-hidden", BAR)} style={{ width: pct(h.asleepMin) }}>
+          <Animated.View accessibilityElementsHidden className={cn("overflow-hidden", BAR)} style={asleepStyle}>
             <Gradient from={alpha(c.sleep, 0)} to={c.sleep} />
-          </View>
+          </Animated.View>
         </View>
         <View>
           {h.calibrating ? (
             <Text className={CAPTION}>{t("need.calibrating", { need: hmm(h.needMin) })}</Text>
           ) : (
-            <View accessibilityElementsHidden className="flex-row gap-0.5" style={{ width: pct(h.needMin) }}>
+            <Animated.View accessibilityElementsHidden className="flex-row gap-0.5" style={needStyle}>
               {parts.map((p, i) => (
                 <View
                   key={i}
@@ -103,7 +115,7 @@ export function HoursVsNeed({ vm }: { vm: Pick<SleepVM, "hoursVsNeed" | "summary
                   {p.fill}
                 </View>
               ))}
-            </View>
+            </Animated.View>
           )}
           <View className="mt-1.5 flex-row items-baseline justify-between gap-3">
             <Text className={cn(LABEL, "text-muted-foreground")}>{t("need.sleepNeeded")}</Text>

@@ -6,7 +6,7 @@
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TextInput, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, LinearTransition, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { Check, ChevronLeft, ChevronRight, LoaderCircle, Pencil, X } from "lucide-react-native";
 import { addCustomTag, loadCheckIn, saveCheckIn } from "@/actions/journal";
@@ -462,7 +462,7 @@ export function CheckInPage() {
                     const isScale = scaleTags.includes(t.tag);
                     const sv = scaleValues[t.tag];
                     return (
-                      <View key={t.tag} className="rounded-2xl bg-foreground/[0.07] px-4">
+                      <Animated.View key={t.tag} layout={LinearTransition.duration(150)} className="rounded-2xl bg-foreground/[0.07] px-4">
                         <View className="min-h-18 flex-row items-center gap-2 py-3">
                           <Text className="min-w-0 flex-1 text-[17px] leading-6">{t.question}</Text>
                           <Press
@@ -533,7 +533,7 @@ export function CheckInPage() {
                             </View>
                           </View>
                         )}
-                      </View>
+                      </Animated.View>
                     );
                   })}
                 </View>

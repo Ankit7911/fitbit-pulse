@@ -1,9 +1,14 @@
+import { useEffect } from "react";
 import { View } from "react-native";
+import Animated, { useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { DATA_COLORS, dialColor } from "@/lib/bands";
 import { ringShare } from "@/lib/charts";
 import { arcPath } from "../charts/geometry";
+import { EASE } from "../motion";
 import { useTheme } from "../theme";
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export type MiniRingVariant = "sleep" | "recovery" | "strain";
 
@@ -23,11 +28,32 @@ export function MiniRing({ variant, value, fill = true }: { variant: MiniRingVar
   const shown = fill && value !== null ? ringShare(value, max) : 0;
   const color = value === null ? "transparent" : css(DATA_COLORS[dialColor(variant, value)].css);
   const r = D / 2 - 1.5;
+  const arcLen = (ARC_SWEEP / 360) * 2 * Math.PI * r;
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withTiming(shown, { duration: 320, easing: EASE.outExpo });
+  }, [shown, progress]);
+
+  const animatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: arcLen * (1 - progress.value),
+  }));
+
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="size-[22px] shrink-0">
       <Svg width={D} height={D}>
         <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP)} stroke={c["dial-track"]} strokeWidth={3} fill="none" />
-        {shown > 0 && <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP * shown)} stroke={color} strokeWidth={3} strokeLinecap="round" fill="none" />}
+        {shown > 0 && (
+          <AnimatedPath
+            d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP)}
+            stroke={color}
+            strokeWidth={3}
+            strokeLinecap="round"
+            fill="none"
+            strokeDasharray={[arcLen, arcLen]}
+            animatedProps={animatedProps}
+          />
+        )}
       </Svg>
     </View>
   );

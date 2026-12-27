@@ -1,7 +1,9 @@
 // The Nutrition hero (spec §7.22): today's calories on the kit's ring, then protein, carbs and fat as three tiles on one
 // card, each a small ring with the grams inside. Shaped like the Recovery hero: the dial bare on the page, a card under it.
+import { useEffect } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import Animated, { useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { DATA_COLORS, type DataColor } from "@/lib/bands";
 import { ringShare } from "@/lib/charts";
@@ -14,8 +16,11 @@ import { cn } from "@/ui/cn";
 import { ARC_FROM, ARC_SWEEP } from "@/ui/metrics/MiniRing";
 import { CAPTION, LABEL } from "@/ui/metrics/primitives";
 import { ScoreDial } from "@/ui/metrics/ScoreDial";
+import { EASE } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const grouped = (v: number) => FORMATS.grouped(v);
 const grams = (v: number) => FORMATS.int(v);
@@ -34,11 +39,33 @@ const STROKE = 6;
 function MacroRing({ share, color, children }: { share: number | null; color: DataColor; children: string }) {
   const { c, css } = useTheme();
   const r = (D - STROKE) / 2;
+  const target = share ? ringShare(share, 1) : 0;
+  const arcLen = (ARC_SWEEP / 360) * 2 * Math.PI * r;
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withTiming(target, { duration: 340, easing: EASE.outExpo });
+  }, [target, progress]);
+
+  const animatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: arcLen * (1 - progress.value),
+  }));
+
   return (
     <View className="items-center justify-center" style={{ width: D, height: D }}>
       <Svg width={D} height={D} style={{ position: "absolute" }}>
         <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP)} stroke={c["dial-track"]} strokeWidth={STROKE} fill="none" />
-        {!!share && <Path d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP * ringShare(share, 1))} stroke={css(DATA_COLORS[color].css)} strokeWidth={STROKE} strokeLinecap="round" fill="none" />}
+        {!!share && (
+          <AnimatedPath
+            d={arcPath(D / 2, D / 2, r, ARC_FROM, ARC_FROM + ARC_SWEEP)}
+            stroke={css(DATA_COLORS[color].css)}
+            strokeWidth={STROKE}
+            strokeLinecap="round"
+            fill="none"
+            strokeDasharray={[arcLen, arcLen]}
+            animatedProps={animatedProps}
+          />
+        )}
       </Svg>
       <Text className={cn("font-numeric text-[17px] font-bold leading-5 tabular-nums", share === null && "text-muted-foreground")}>{children}</Text>
     </View>

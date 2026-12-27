@@ -1,7 +1,8 @@
 import { i18n } from "@/i18n/config";
 import { useTranslation } from "react-i18next";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { DATA_COLORS, deltaTone, GOOD_DIRECTION } from "@/lib/bands";
 import { durationWords, hmm, statSentence } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
@@ -11,6 +12,7 @@ import { cn } from "../cn";
 import { Gradient } from "../Gradient";
 import { haptic } from "../haptics";
 import { Hatch } from "../Hatch";
+import { DURATION, EASE } from "../motion";
 import { Segmented } from "../Segmented";
 import { EmptyState } from "../shells/EmptyState";
 import { MetricState } from "../shells/MetricState";
@@ -148,10 +150,12 @@ function Rows({ night, selected, onSelect, restorative }: { night: SleepStagesNi
         </View>
       </View>
       {tab === "timeline" ? (
-        <HypnogramChart night={night} />
+        <Animated.View key="timeline" entering={FadeIn.duration(DURATION.fast)}>
+          <HypnogramChart night={night} />
+        </Animated.View>
       ) : (
         // Choosing a stage lights its stretches on the heart-rate line above.
-        <View accessibilityRole="radiogroup" accessibilityLabel={t("sleepStages.highlightStage")} className="gap-5 pt-1">
+        <Animated.View key="breakdown" entering={FadeIn.duration(DURATION.fast)} accessibilityRole="radiogroup" accessibilityLabel={t("sleepStages.highlightStage")} className="gap-5 pt-1">
           {rows.map((r) => {
             const on = r.stage === selected;
             const color = DATA_COLORS[`stage-${r.stage}`];
@@ -178,17 +182,26 @@ function Rows({ night, selected, onSelect, restorative }: { night: SleepStagesNi
                 </View>
                 {/* WHOOP's row: the stage's share of the night filled over the hatched track, the typical range boxed. */}
                 <Hatch className={cn("h-3.5", BAR_CORNERS)} style={{ overflow: "visible" }}>
-                  <View className={cn("absolute inset-y-0 left-0", BAR_CORNERS)} style={{ width: `${Math.min(100, r.pct)}%`, backgroundColor: css(color.css) }} />
+                  <StageBarFill pct={Math.min(100, r.pct)} color={css(color.css)} />
                   <View className={cn("absolute -inset-y-1.5", RANGE_BOX)} style={{ left: `${r.typical[0]}%`, width: `${r.typical[1] - r.typical[0]}%` }} />
                 </Hatch>
               </Pressable>
             );
           })}
-        </View>
+        </Animated.View>
       )}
       {tab === "breakdown" && restorative?.value && <RestorativeRow r={restorative.value} />}
     </View>
   );
+}
+
+function StageBarFill({ pct, color }: { pct: number; color: string }) {
+  const w = useSharedValue(0);
+  useEffect(() => {
+    w.value = withTiming(pct, { duration: DURATION.base, easing: EASE.outExpo });
+  }, [pct, w]);
+  const style = useAnimatedStyle(() => ({ width: `${w.value}%`, backgroundColor: color }));
+  return <Animated.View className={cn("absolute inset-y-0 left-0", BAR_CORNERS)} style={style} />;
 }
 
 /**

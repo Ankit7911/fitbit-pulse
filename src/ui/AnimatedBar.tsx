@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { cn } from "./cn";
+import { DURATION, EASE } from "./motion";
 import { BAR_CORNERS } from "./radius";
 
 export function AnimatedBar({
@@ -17,7 +18,7 @@ export function AnimatedBar({
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    progress.value = withTiming(clamped, { duration: 240, easing: Easing.out(Easing.cubic) });
+    progress.value = withTiming(clamped, { duration: DURATION.base, easing: EASE.outExpo });
   }, [clamped, progress]);
 
   const style = useAnimatedStyle(() => ({ width: `${progress.value}%` }));

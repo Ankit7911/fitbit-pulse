@@ -11,7 +11,7 @@ import { FloatingCheckIn, showsCheckIn } from "./CheckInAction";
 import { HEADER_FADE } from "./Header";
 import { TAB_ROOTS, useBottomClearance } from "./layout";
 import { usePullToSync } from "./PullToSync";
-import { DURATION } from "../motion";
+import { DURATION, EASE } from "../motion";
 
 /** A screen's scroll position as a shared value, and a 0-1 `collapsed` that eases to 1 once `threshold` is scrolled past. */
 export function useCollapse(durationIn: number = DURATION.collapse, durationOut: number = DURATION.fast) {
@@ -89,10 +89,10 @@ export function ScreenScroll({ header, top, onScroll, bottomPad, healthspan, flo
   const triggerSwipe = (dir: -1 | 1) => {
     haptic.select();
     onSwipe?.(dir);
-    dragX.value = dir * 36;
-    dragOpacity.value = 0.55;
-    dragX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
-    dragOpacity.value = withTiming(1, { duration: 220 });
+    dragX.value = dir * 16;
+    dragOpacity.value = 0.72;
+    dragX.value = withTiming(0, { duration: DURATION.base, easing: EASE.outExpo });
+    dragOpacity.value = withTiming(1, { duration: DURATION.base, easing: EASE.standard });
   };
   const swipeStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: dragX.value }],
