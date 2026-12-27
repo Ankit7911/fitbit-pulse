@@ -6,9 +6,7 @@ import { useLocalSearchParams } from "expo-router"
 import { Activity, Flame } from "lucide-react-native"
 import { coachReady } from "@/coach/providers"
 import { useCoachSetup } from "@/coach/session"
-import { EcgMark } from "@/ui/brand"
-import { push } from "@/ui/navigate"
-import { Press } from "@/ui/Press"
+import { CoachFab } from "@/screens/coach/ActivityCoach"
 import { cardInfo } from "@/ui/shells/cardInfo"
 import { DAY, formatDay, formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
@@ -137,18 +135,10 @@ export function StrainScreen() {
         footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
       />
       {coach && (
-        <View pointerEvents="box-none" className="absolute inset-x-4 bottom-6 items-end">
-          <Press
-            accessibilityRole="button"
-            accessibilityLabel="Ask Coach about strain"
-            activeScale={0.96}
-            onPress={() => push(`/coach?q=${encodeURIComponent(`How is my strain (${s.value !== null ? formatLogStrain(s.value) : "today"}) looking for ${d}?`)}`)}
-            className="flex-row items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2.5 shadow-sm"
-          >
-            <EcgMark height={12} tone="foreground" />
-            <Text className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">Ask Coach</Text>
-          </Press>
-        </View>
+        <CoachFab
+          label="Ask Coach about strain"
+          question={`How is my strain (${s.value !== null ? formatLogStrain(s.value) : "today"}) looking for ${d}?`}
+        />
       )}
     </View>
   )

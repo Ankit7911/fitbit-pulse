@@ -6,10 +6,7 @@ import { useTranslation } from "react-i18next"
 import { coachReady } from "@/coach/providers"
 import { useCoachSetup } from "@/coach/session"
 import { i18n } from "@/i18n/config"
-import { EcgMark } from "@/ui/brand"
-import { push } from "@/ui/navigate"
-import { Press } from "@/ui/Press"
-import { Text } from "@/ui/Text"
+import { CoachFab } from "@/screens/coach/ActivityCoach"
 import { dayHref, parseDay, stepDay, trendHref } from "@/lib/url"
 import { DAY, formatDay } from "@/lib/format"
 import { ShareButton } from "@/ui/share/ShareButton"
@@ -89,18 +86,10 @@ export function RecoveryScreen() {
         footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
       />
       {coach && (
-        <View pointerEvents="box-none" className="absolute inset-x-4 bottom-6 items-end">
-          <Press
-            accessibilityRole="button"
-            accessibilityLabel="Ask Coach about recovery"
-            activeScale={0.96}
-            onPress={() => push(`/coach?q=${encodeURIComponent(`How is my recovery (${r.value !== null ? `${Math.round(r.value)}%` : "today"}) looking for ${d}?`)}`)}
-            className="flex-row items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2.5 shadow-sm"
-          >
-            <EcgMark height={12} tone="foreground" />
-            <Text className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">Ask Coach</Text>
-          </Press>
-        </View>
+        <CoachFab
+          label="Ask Coach about recovery"
+          question={`How is my recovery (${r.value !== null ? `${Math.round(r.value)}%` : "today"}) looking for ${d}?`}
+        />
       )}
     </View>
   )

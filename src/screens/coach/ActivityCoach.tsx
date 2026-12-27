@@ -42,6 +42,25 @@ export function ActivityCoach({ activity, question, setup }: { activity: CoachAc
   return <Glance key={JSON.stringify([activity, version, i18n.language, setup])} activity={activity} question={question} auto={setup?.autoAnalysis ?? true} />;
 }
 
+export function CoachFab({ question, label }: { question: string; label: string }) {
+  const inset = useSafeAreaInsets().bottom;
+  return (
+    <View pointerEvents="box-none" className="absolute right-4" style={{ bottom: Math.max(inset + 12, 24) }}>
+      <Glass radius={24} className="size-12 items-center justify-center">
+        <Press
+          activeScale={0.94}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => push(`/coach?q=${encodeURIComponent(question)}`)}
+          className="size-12 items-center justify-center"
+        >
+          <CoachGlyph />
+        </Press>
+      </Glass>
+    </View>
+  );
+}
+
 function Glance({ activity, question, auto }: { activity: CoachActivity; question: string; auto: boolean }) {
   const { t } = useTranslation("coach");
   const ask = t("activity.ask");
