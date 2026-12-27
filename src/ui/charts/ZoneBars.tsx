@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 import { i18n } from "@/i18n/config";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -178,20 +178,23 @@ function Stacked({ segments, unit }: { segments: StackedSegment[]; unit: "days" 
 }
 
 /** Time in zones as rows, or a stacked breakdown bar (spec §5.8, D5): plain views, not a chart. */
-export function ZoneBars(p: ZoneBarsProps) {
-  const empty = <EmptyState body={p.emptyCopy ?? (p.variant === "rows" ? i18n.t("ui:zones.emptyRows") : i18n.t("ui:zones.emptyStacked"))} />;
-  if (p.variant === "rows")
+export const ZoneBars = Object.assign(
+  memo(function ZoneBars(p: ZoneBarsProps) {
+    const empty = <EmptyState body={p.emptyCopy ?? (p.variant === "rows" ? i18n.t("ui:zones.emptyRows") : i18n.t("ui:zones.emptyStacked"))} />;
+    if (p.variant === "rows")
+      return (
+        <MetricState metric={p.data} skeleton={<ZoneBarsSkeleton variant="rows" />} empty={empty}>
+          {(zones) => <Rows zones={zones} note={p.note} noteLink={p.noteLink} keepEmpty={p.keepEmpty} />}
+        </MetricState>
+      );
     return (
-      <MetricState metric={p.data} skeleton={<ZoneBarsSkeleton variant="rows" />} empty={empty}>
-        {(zones) => <Rows zones={zones} note={p.note} noteLink={p.noteLink} keepEmpty={p.keepEmpty} />}
+      <MetricState metric={p.data} skeleton={<ZoneBarsSkeleton variant="stacked" />} empty={empty}>
+        {(segments) => (segments.some((s) => s.count > 0) ? <Stacked segments={segments} unit={p.unit} /> : empty)}
       </MetricState>
     );
-  return (
-    <MetricState metric={p.data} skeleton={<ZoneBarsSkeleton variant="stacked" />} empty={empty}>
-      {(segments) => (segments.some((s) => s.count > 0) ? <Stacked segments={segments} unit={p.unit} /> : empty)}
-    </MetricState>
-  );
-}
+  }),
+  { Skeleton: ZoneBarsSkeleton },
+);
 
 export function ZoneBarsSkeleton({ variant }: { variant: "rows" | "stacked" }) {
   if (variant === "rows")
@@ -219,4 +222,3 @@ export function ZoneBarsSkeleton({ variant }: { variant: "rows" | "stacked" }) {
     </View>
   );
 }
-ZoneBars.Skeleton = ZoneBarsSkeleton;

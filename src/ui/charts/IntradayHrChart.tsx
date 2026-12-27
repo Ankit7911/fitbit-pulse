@@ -1,5 +1,5 @@
 import { i18n } from "@/i18n/config";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Circle, Group } from "@shopify/react-native-skia";
 import { clock, clockTick } from "@/lib/format";
@@ -216,29 +216,31 @@ function ZoneName({ name }: { name: string }) {
 }
 
 /** Heart rate across the day or an activity, with zones and markers (spec §5.7). */
-export function IntradayHrChart({ data, variant = "day", zoned = false }: IntradayHrChartProps) {
-  const empty = (
-    <View className="items-center">
-      <EmptyState body={i18n.t("ui:hrChart.emptyDay")} />
-    </View>
-  );
-  return (
-    <MetricState
-      metric={data}
-      skeleton={<IntradayHrChartSkeleton variant={variant} />}
-      empty={empty}
-      renderReason={(r) => (
-        <View className="items-center">
-          <ReasonPlaceholder reason={r} size="md" />
-        </View>
-      )}
-    >
-      {(hr) => (hr.points.some((p) => p.bpm !== null) ? <Chart hr={hr} variant={variant} zoned={zoned} /> : empty)}
-    </MetricState>
-  );
-}
+export const IntradayHrChart = Object.assign(
+  memo(function IntradayHrChart({ data, variant = "day", zoned = false }: IntradayHrChartProps) {
+    const empty = (
+      <View className="items-center">
+        <EmptyState body={i18n.t("ui:hrChart.emptyDay")} />
+      </View>
+    );
+    return (
+      <MetricState
+        metric={data}
+        skeleton={<IntradayHrChartSkeleton variant={variant} />}
+        empty={empty}
+        renderReason={(r) => (
+          <View className="items-center">
+            <ReasonPlaceholder reason={r} size="md" />
+          </View>
+        )}
+      >
+        {(hr) => (hr.points.some((p) => p.bpm !== null) ? <Chart hr={hr} variant={variant} zoned={zoned} /> : empty)}
+      </MetricState>
+    );
+  }),
+  { Skeleton: IntradayHrChartSkeleton },
+);
 
 export function IntradayHrChartSkeleton({ variant = "day" }: { variant?: "day" | "activity" }) {
   return <Skeleton className={`${variant === "day" ? "h-[200px]" : "h-[180px]"} rounded-lg bg-skeleton`} />;
 }
-IntradayHrChart.Skeleton = IntradayHrChartSkeleton;

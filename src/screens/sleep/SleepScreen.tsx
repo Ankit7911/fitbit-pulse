@@ -3,10 +3,11 @@
 import { useCoachSetup } from "@/coach/session";
 import { coachReady } from "@/coach/providers";
 import { ActivityCoach } from "../coach/ActivityCoach";
-import { Fragment } from "react";
+import { Fragment, useEffect } from "react";
 import { View } from "react-native";
 import { Trans, useTranslation } from "react-i18next";
 import { clock, DAY, formatDay, hmm } from "@/lib/format";
+import { addDays } from "@/lib/time";
 import { trendHref, stepDay } from "@/lib/url";
 import type { QueryCtx } from "@/queries/common";
 import { getSleepExtras, type SleepExtras } from "@/queries/mobileExtras";
@@ -28,7 +29,7 @@ import { useShellCalendar } from "@/ui/shells/ShellStatus";
 import { Text } from "@/ui/Text";
 import { SLEEP_INFO, TONIGHT_INFO } from "../_lib/info";
 import { ScreenError } from "../ScreenError";
-import { useScreen } from "../useScreen";
+import { preloadWhenIdle, useScreen } from "../useScreen";
 import { cardInfoFor } from "./cardInfoFor";
 import { HoursVsNeed, SleepConsistency, SleepEfficiency } from "./SleepCards";
 import { WeeklyTrends } from "../trends/WeeklyTrends";
@@ -86,10 +87,16 @@ export const sleepKey = (d: string) => ["sleep", d] as const;
 
 export function SleepScreen() {
   const [d] = useSelectedDay();
-  const { timeZone } = useShellCalendar();
-  const { data, error, reload } = useScreen(sleepQuery(d), sleepKey(d));
-  // The web shows its skeleton on every navigation: another day's data is not this day's.
-  const shown = data?.vm.day === d && timeZone ? data : undefined;
+  const { today, firstDay, timeZone } = useShellCalendar();
+  const { data, error, reload } = useScreen(sleepQuery(d), sleepKey(d), { keepPrevious: true, defer: true });
+  useEffect(() => {
+    if (!today) return;
+    const items = [addDays(d, -1), addDays(d, 1)]
+      .filter((day) => day && day <= today && (!firstDay || day >= firstDay))
+      .map((day) => ({ query: sleepQuery(day), key: sleepKey(day) }));
+    return preloadWhenIdle(items, 200);
+  }, [d, today, firstDay]);
+  const shown = data && timeZone ? data : undefined;
   if (error && !shown) return <ScreenError error={error} retry={async () => { reload(); }} />;
   return shown && timeZone ? <Sleep vm={shown.vm} weekly={shown.weekly} timeZone={timeZone} /> : <SleepSkeleton />;
 }

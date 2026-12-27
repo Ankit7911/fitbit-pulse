@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Group, RoundedRect } from "@shopify/react-native-skia";
 import { DATA_COLORS } from "@/lib/bands";
@@ -24,7 +24,7 @@ const AXIS_H = 30;
 const MAX_BAR = 14;
 
 /** Seven days of calories in (coloured by zone) beside calories out (grey), with the goal dashed and tap/scrub tooltip. */
-export function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summary: string; data: BalanceBar[]; goal: number; goalLabel: string }) {
+export const CalorieBalanceChart = memo(function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summary: string; data: BalanceBar[]; goal: number; goalLabel: string }) {
   const { css, c } = useTheme();
   const [x, setX] = useState<number | null>(null);
   const margin = { top: 8, right: labelGutter([goalLabel], 12), bottom: 0, left: 12 };
@@ -91,4 +91,4 @@ export function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summar
       </ChartFigure>
     </Animated.View>
   );
-}
+});

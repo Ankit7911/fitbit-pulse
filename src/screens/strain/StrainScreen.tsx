@@ -1,5 +1,6 @@
 // Strain `/strain?d=` (spec §7.3): the ring with Strain Target, today against the prior 30 days, heart rate, zones,
 // activities and trends. Ported from pulse src/app/(app)/strain/{page,loading}.tsx.
+import { useEffect } from "react"
 import { View } from "react-native"
 import { useTranslation } from "react-i18next"
 import { useLocalSearchParams } from "expo-router"
@@ -10,6 +11,7 @@ import { ActivityCoach } from "@/screens/coach/ActivityCoach"
 import { cardInfo } from "@/ui/shells/cardInfo"
 import { DAY, formatDay, formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
+import { addDays } from "@/lib/time"
 import { activityHref, parseDay, stepDay, trendHref } from "@/lib/url"
 import { type QueryCtx, todayOf } from "@/queries/common"
 import { formatLogStrain } from "@/lib/strainScale"
@@ -37,7 +39,7 @@ import { STRAIN_INFO, STRAIN_TARGET_INFO } from "@/screens/_lib/info"
 import { CAPTION, hrSeries, LABEL, statProps, TodayVsLegend } from "@/screens/_lib/view"
 import { DialDetailSkeleton, Divided, ScreenError } from "@/screens/recovery/shared"
 import { WeeklyTrends, WeeklyTrendsSkeleton } from "@/screens/trends/WeeklyTrends"
-import { useScreen } from "@/screens/useScreen"
+import { preloadWhenIdle, useScreen } from "@/screens/useScreen"
 import { TrainingSection, withNote } from "./TrainingCards"
 import { CardButtonLink } from "@/screens/home/parts"
 import { GoalsCard } from "@/screens/goals/Goals"
@@ -69,10 +71,21 @@ export function StrainScreen() {
   const { t: tr } = useTranslation("strain")
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
   const [, setDay] = useSelectedDay()
-  const { firstDay } = useShellCalendar()
+  const { today: shellToday, firstDay } = useShellCalendar()
   const setup = useCoachSetup()
   const coach = coachReady(setup)
-  const { data, error, reload } = useScreen(strainQuery(raw), strainKey(raw))
+  const { data, error, reload } = useScreen(strainQuery(raw), strainKey(raw), { keepPrevious: true, defer: true })
+  const activeDay = data?.d ?? (raw || shellToday)
+  useEffect(() => {
+    if (!shellToday || !activeDay) return
+    const items = [addDays(activeDay, -1), addDays(activeDay, 1)]
+      .filter((day) => day && day <= shellToday && (!firstDay || day >= firstDay))
+      .map((day) => {
+        const arg = day === shellToday ? undefined : day
+        return { query: strainQuery(arg), key: strainKey(arg) }
+      })
+    return preloadWhenIdle(items, 200)
+  }, [activeDay, shellToday, firstDay])
 
   if (!data) return error ? <ScreenError title={tr("screen.title")} retry={reload} /> : <StrainSkeleton />
   const { d, today, timeZone, vm, weekly } = data

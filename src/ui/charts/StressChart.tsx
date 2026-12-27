@@ -1,5 +1,5 @@
 import { i18n } from "@/i18n/config";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Circle } from "@shopify/react-native-skia";
 import { DATA_COLORS, STRESS_COLOR, STRESS_WORD, stressLevel } from "@/lib/bands";
@@ -180,41 +180,43 @@ function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
 }
 
 /** Intraday stress 0-100 with level-coloured lines (spec §5.10). */
-export function StressChart({ data, variant }: StressChartProps) {
-  const empty =
-    variant === "full" ? (
-      <View className="items-center">
-        <EmptyState body={i18n.t("ui:stress.emptyFull")} />
-      </View>
-    ) : (
-      <View className="h-11 justify-center">
-        <Text className="text-xs font-medium leading-4 text-muted-foreground">{i18n.t("ui:stress.emptySpark")}</Text>
-      </View>
+export const StressChart = Object.assign(
+  memo(function StressChart({ data, variant }: StressChartProps) {
+    const empty =
+      variant === "full" ? (
+        <View className="items-center">
+          <EmptyState body={i18n.t("ui:stress.emptyFull")} />
+        </View>
+      ) : (
+        <View className="h-11 justify-center">
+          <Text className="text-xs font-medium leading-4 text-muted-foreground">{i18n.t("ui:stress.emptySpark")}</Text>
+        </View>
+      );
+    return (
+      <MetricState
+        metric={data}
+        skeleton={<StressChartSkeleton variant={variant} />}
+        empty={empty}
+        reasonSize={variant === "full" ? "md" : "sm"}
+        renderReason={(r) =>
+          variant === "full" ? (
+            <View className="items-center">
+              <ReasonPlaceholder reason={r} size="md" />
+            </View>
+          ) : (
+            <View className="h-11 justify-center">
+              <ReasonPlaceholder reason={r} size="sm" />
+            </View>
+          )
+        }
+      >
+        {(s) => (s.points.some((p) => p.value !== null) ? <Chart s={s} variant={variant} /> : empty)}
+      </MetricState>
     );
-  return (
-    <MetricState
-      metric={data}
-      skeleton={<StressChartSkeleton variant={variant} />}
-      empty={empty}
-      reasonSize={variant === "full" ? "md" : "sm"}
-      renderReason={(r) =>
-        variant === "full" ? (
-          <View className="items-center">
-            <ReasonPlaceholder reason={r} size="md" />
-          </View>
-        ) : (
-          <View className="h-11 justify-center">
-            <ReasonPlaceholder reason={r} size="sm" />
-          </View>
-        )
-      }
-    >
-      {(s) => (s.points.some((p) => p.value !== null) ? <Chart s={s} variant={variant} /> : empty)}
-    </MetricState>
-  );
-}
+  }),
+  { Skeleton: StressChartSkeleton },
+);
 
 export function StressChartSkeleton({ variant }: { variant: "full" | "spark" }) {
   return <Skeleton className={`${variant === "full" ? "h-[200px]" : "h-11"} rounded-lg`} />;
 }
-StressChart.Skeleton = StressChartSkeleton;

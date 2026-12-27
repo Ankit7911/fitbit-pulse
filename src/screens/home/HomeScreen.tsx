@@ -105,31 +105,31 @@ const homeKey = (d: string) => ["home", d] as const;
 export function HomeScreen() {
   const [d] = useSelectedDay();
   const { timeZone } = useShellCalendar();
-  const { data } = useScreen(homeQuery(d), homeKey(d));
+  const { data } = useScreen(homeQuery(d), homeKey(d), { keepPrevious: true, defer: true });
   const keys = useScreen(async (ctx) => dashboardKeys(ctx, await dashboardChoice()), ["home-keys"]).data;
-  // The web shows its skeleton on every navigation: another day's data is not this day's.
-  const vm = data?.day === d && timeZone ? data : undefined;
-  // What is one tap away loads as data while Home is in view and settled, one item per idle moment: the dials' screens,
-  // the other tabs and the date pill's steps (the day before and after). On another day only the steps load: each query
-  // reads SQLite on the JS thread, and stepping through days should not queue up a dial page's queries per step. Pages
-  // are not prerendered (router.prefetch): Back pops a prerendered page, and rendering it again on Home cost two frames
-  // of 60-90 ms after every Back, more than a cold push of the page costs (docs/learning.md, "Screens open from memory").
+  const vm = data && timeZone ? data : undefined;
   const day = vm?.day;
   const today = vm?.today;
   const ready = useScreenReady();
   useFocusEffect(
     useCallback(() => {
       if (!day || !today || !ready) return;
-      const steps = [addDays(day, -1), addDays(day, 1)].filter((d) => d <= today).map((d) => ({ query: homeQuery(d), key: homeKey(d) }));
-      if (day !== today) return preloadWhenIdle(steps);
-      return preloadWhenIdle([
-        { query: sleepQuery(day), key: sleepKey(day) },
-        { query: recoveryQuery(), key: recoveryKey() },
-        { query: strainQuery(), key: strainKey() },
-        { query: healthQuery, key: HEALTH_KEY },
-        { query: journalQuery(), key: journalKey() },
-        ...steps,
-      ]);
+      const steps = [-1, 1, -2, 2]
+        .map((off) => addDays(day, off))
+        .filter((step) => step <= today)
+        .map((step) => ({ query: homeQuery(step), key: homeKey(step) }));
+      if (day !== today) return preloadWhenIdle(steps, 200);
+      return preloadWhenIdle(
+        [
+          { query: sleepQuery(day), key: sleepKey(day) },
+          { query: recoveryQuery(), key: recoveryKey() },
+          { query: strainQuery(), key: strainKey() },
+          { query: healthQuery, key: HEALTH_KEY },
+          { query: journalQuery(), key: journalKey() },
+          ...steps,
+        ],
+        250,
+      );
     }, [day, today, ready]),
   );
   return vm && timeZone ? <Home vm={vm} timeZone={timeZone} /> : <HomeSkeleton stats={keys} />;

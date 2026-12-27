@@ -85,7 +85,7 @@ export function DateSwitcher({ mode, calendar, placement = "body", narrow: narro
   );
 
   return (
-    <View className={cn("flex-row items-center self-center", bare ? "gap-1" : "h-[30px] rounded-xl bg-foreground/[0.08]")}>
+    <View className={cn("shrink flex-row items-center self-center", bare ? "gap-1" : "h-[30px] rounded-xl bg-foreground/[0.08]")}>
       {steppers && stepper(-1, atStart)}
       <Press
         activeScale={0.96}
@@ -93,9 +93,9 @@ export function DateSwitcher({ mode, calendar, placement = "body", narrow: narro
         accessibilityLabel={t("dateSwitcher.openCalendar", { label })}
         onPress={() => setOpen(true)}
         hitSlop={{ top: bare ? 4 : 8, bottom: bare ? 4 : 8 }}
-        className={cn("items-center justify-center", bare ? "h-9 min-w-28 rounded-full px-2" : cn("h-full rounded-xl bg-fill-hover", narrow ? "min-w-0 px-2.5" : "min-w-[68px] px-3"))}
+        className={cn("min-w-0 shrink items-center justify-center", bare ? "h-9 min-w-28 rounded-full px-2" : cn("h-full rounded-xl bg-fill-hover", narrow ? "min-w-0 px-2" : "min-w-[68px] px-3"))}
       >
-        <Text className={cn(bare ? "whitespace-nowrap text-xs font-bold uppercase leading-4 tracking-[0.1em]" : LABEL, "tabular-nums")}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} className={cn(bare ? "text-xs font-bold uppercase leading-4 tracking-[0.1em]" : LABEL, "tabular-nums")}>{label}</Text>
       </Press>
       {steppers && stepper(1, atEnd)}
       <CalendarPanel open={open} onClose={() => setOpen(false)} selected={d} context={calendar ?? calendarContext(pathname)} onSelect={(day) => (setDay(day), setOpen(false))} />

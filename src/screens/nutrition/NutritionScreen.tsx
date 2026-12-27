@@ -2,7 +2,7 @@
 // calories, protein, carbs and fat against the targets (protein 1.6 g per kg, calories at the 14-day burn, fat 30 %),
 // the 7- and 30-day daily averages, a month of daily protein and calories, and today's food: Pulse's entries to edit or
 // delete, Fitbit's (read from Health Connect) read-only. Opened from the Health hub and the Journal's food sheet.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Camera, Pencil, Plus, Sparkles, Trash2, Utensils, type LucideIcon } from "lucide-react-native";
@@ -11,14 +11,15 @@ import { deleteLogEntry, setFoodSeparate } from "@/actions/log";
 import { DATA_COLORS } from "@/lib/bands";
 import { CALORIE_GOAL_LABELS, isNetOnTarget, useCalorieGoal, type CalorieGoalMode } from "@/lib/calorieGoal";
 import { clock, DAY, formatDay, FORMATS } from "@/lib/format";
+import { addDays } from "@/lib/time";
 import { stepDay } from "@/lib/url";
 import { TARGET_KEYS, TARGET_LIMITS } from "@/nutrition/targets";
-import { loadDays } from "@/queries/common";
+import { loadDays, type QueryCtx } from "@/queries/common";
 import { getNutrition, type Averages, type FoodItem, type NutritionVM } from "@/queries/nutrition";
 import { getNutritionImpact, type NutritionImpactVM } from "@/queries/nutritionImpact";
 import { ErrorView } from "@/screens/health/ErrorView";
 import { ConfirmDialog } from "@/screens/settings/controls";
-import { useScreen } from "@/screens/useScreen";
+import { preloadWhenIdle, useScreen } from "@/screens/useScreen";
 import { actionCtx, dataChanged } from "@/state/app";
 import { useNutritionTargets } from "@/state/nutrition";
 import { AnimatedBar } from "@/ui/AnimatedBar";
@@ -291,15 +292,24 @@ export function NutritionScreen() {
   const [d, setDay] = useSelectedDay();
   const { today, firstDay } = useShellCalendar();
   const { custom, ready } = useNutritionTargets();
+  const nutritionQuery = (day: string) => async (ctx: QueryCtx) => {
+    if (!ready) return null;
+    const [vm, impact, rows] = await Promise.all([getNutrition(ctx, custom, day), getNutritionImpact(ctx), loadDays(ctx, day, day)]);
+    const water = rows.get(day)?.extra.water ?? null;
+    return { vm, impact, water };
+  };
   const { data: screenData, error, reload } = useScreen(
-    async (ctx) => {
-      if (!ready) return null;
-      const [vm, impact, rows] = await Promise.all([getNutrition(ctx, custom, d), getNutritionImpact(ctx), loadDays(ctx, d, d)]);
-      const water = rows.get(d)?.extra.water ?? null;
-      return { vm, impact, water };
-    },
+    nutritionQuery(d),
     ["nutrition", d, custom, ready],
+    { keepPrevious: true, defer: true },
   );
+  useEffect(() => {
+    if (!ready || !today) return;
+    const items = [addDays(d, -1), addDays(d, 1)]
+      .filter((day) => day && day <= today && (!firstDay || day >= firstDay))
+      .map((day) => ({ query: nutritionQuery(day), key: ["nutrition", day, custom, ready] as const }));
+    return preloadWhenIdle(items, 200);
+  }, [d, today, firstDay, custom, ready]);
   const vm = screenData?.vm;
   const impact: NutritionImpactVM | undefined = screenData?.impact;
   const water = screenData?.water ?? null;

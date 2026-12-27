@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { InteractionManager } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { i18n } from "@/i18n/config";
 import type { QueryCtx } from "@/queries/ctx";
 import { dataChanged, dataVersion, queryCtx, useDataVersion } from "@/state/app";
@@ -10,33 +12,34 @@ export { dataChanged, useDataVersion };
 /** The query context, read as a load starts: the app state's Store, profile and sync state, and the clock. */
 const ctxOf = async (): Promise<QueryCtx> => queryCtx();
 
-/**
- * Screen results kept in memory, keyed by the screen's key (`[id, ...params]`). A screen opened again renders its last
- * result in the first frame, with no skeleton, and refreshes it in the background when the data changed (`dataChanged`)
- * or the result is older than FRESH_MS (clock-relative values like "today" and "11m ago").
- */
-type Entry = { data: unknown; version: number; at: number; /** The language its text was written in: a result in another language is never shown. */ lng: string };
+type Entry = { data: unknown; version: number; at: number; lng: string };
 const cache = new Map<string, Entry>();
 const loading = new Map<string, { p: Promise<void>; version: number }>();
 const cacheListeners = new Set<() => void>();
-const FRESH_MS = 60_000;
-// ponytail: a plain size cap, oldest first; a byte budget if results ever grow large.
-const MAX_ENTRIES = 100;
+
+/** Today / rolling screens stay fresh for 5 minutes; historical days stay fresh for 60 minutes (or until dataChanged). */
+const FRESH_MS = 5 * 60_000;
+const HISTORICAL_FRESH_MS = 60 * 60_000;
+const MAX_ENTRIES = 250;
+const DISK_PREFIX = "pulse.screenCache.v1.";
+const PERSIST_IDS = new Set(["home", "sleep", "strain", "recovery", "nutrition"]);
 
 const subscribeCache = (l: () => void) => {
   cacheListeners.add(l);
   return () => cacheListeners.delete(l);
 };
 
-const sameLanguage = (e: Entry | undefined): e is Entry => !!e && e.lng === i18n.language;
-const fresh = (e: Entry | undefined): e is Entry => sameLanguage(e) && e.version === dataVersion() && Date.now() - e.at < FRESH_MS;
+const emitCache = () => {
+  for (const l of cacheListeners) l();
+};
 
-/**
- * Runs `query` for `k` and caches its result. A load already running for this data version is joined; one started
- * before a `dataChanged` is not (it may have read the old rows), and if it lands after the newer one it is dropped.
- * The new result keeps every part equal to the last one's (keepEqual): a page re-renders only the parts that changed.
- */
-function load(k: string, query: (ctx: QueryCtx) => Promise<unknown>): Promise<void> {
+const sameLanguage = (e: Entry | undefined): e is Entry => !!e && e.lng === i18n.language;
+const fresh = (e: Entry | undefined, ttl = FRESH_MS): e is Entry =>
+  sameLanguage(e) && e.version === dataVersion() && Date.now() - e.at < ttl;
+
+const shouldPersist = (key: ScreenKey) => PERSIST_IDS.has(key[0]);
+
+function load(k: string, query: (ctx: QueryCtx) => Promise<unknown>, persist = false): Promise<void> {
   const started = dataVersion();
   const lng = i18n.language;
   const running = loading.get(k);
@@ -48,10 +51,19 @@ function load(k: string, query: (ctx: QueryCtx) => Promise<unknown>): Promise<vo
       if (__DEV__) console.info(`[screen] ${k} loaded ms=${Math.round(performance.now() - at)}`);
       const prev = cache.get(k);
       if (prev && prev.version > started && prev.lng === lng) return;
+      const entry: Entry = { data: keepEqual(prev?.data, data), version: started, at: Date.now(), lng };
       cache.delete(k);
-      cache.set(k, { data: keepEqual(prev?.data, data), version: started, at: Date.now(), lng });
+      cache.set(k, entry);
       if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!);
-      for (const l of cacheListeners) l();
+      emitCache();
+      if (persist) {
+        try {
+          const json = JSON.stringify(entry);
+          if (json.length < 400_000) {
+            void AsyncStorage.setItem(`${DISK_PREFIX}${k}`, json).catch(() => {});
+          }
+        } catch {}
+      }
     })
     .finally(() => loading.get(k)?.p === p && loading.delete(k));
   loading.set(k, { p, version: started });
@@ -63,14 +75,15 @@ const cacheKey = (key: readonly unknown[]) => JSON.stringify(key);
 /** Loads a screen's result ahead of its navigation, so the screen opens with content. A fresh result is kept. */
 export function prefetch<T>(query: (ctx: QueryCtx) => Promise<T>, key: ScreenKey): Promise<void> {
   const k = cacheKey(key);
-  return fresh(cache.get(k)) ? Promise.resolve() : load(k, query);
+  const ttl = typeof key[1] === "string" ? HISTORICAL_FRESH_MS : FRESH_MS;
+  return fresh(cache.get(k), ttl) ? Promise.resolve() : load(k, query, shouldPersist(key));
 }
 
 /** A screen one tap away: its query and key. */
 export type Preload = { query: (ctx: QueryCtx) => Promise<unknown>; key: ScreenKey };
 
 /** Loads each item's data, one item per idle moment of the JS thread, so a tap or a scroll never waits on them. Returns a cancel. */
-export function preloadWhenIdle(items: Preload[]): () => void {
+export function preloadWhenIdle(items: Preload[], delayMs = 150): () => void {
   let cancelled = false;
   let idle: number | undefined;
   const next = (i: number) => {
@@ -82,9 +95,10 @@ export function preloadWhenIdle(items: Preload[]): () => void {
         .finally(() => next(i + 1));
     });
   };
-  next(0);
+  const timer = setTimeout(() => next(0), delayMs);
   return () => {
     cancelled = true;
+    clearTimeout(timer);
     if (idle !== undefined) cancelIdleCallback(idle);
   };
 }
@@ -94,18 +108,34 @@ export type ScreenKey = readonly [string, ...unknown[]];
 
 export type ScreenState<T> = { data?: T; error?: Error; loading: boolean; reload: () => void };
 
-/** `eager`: show the result as soon as it is read, without waiting for the opening transition to end (a small read on a light page). */
-export function useScreen<T>(query: (ctx: QueryCtx) => Promise<T>, key: ScreenKey, opts?: { eager?: boolean }): ScreenState<T> {
+export type UseScreenOptions = {
+  /** Show the result as soon as it is read, without waiting for the opening transition to end. */
+  eager?: boolean;
+  /** Keep showing the previous key's data while a new key loads, preventing skeleton flashes on day swipes. */
+  keepPrevious?: boolean;
+  /** Wait for current animations/interactions to finish before running a cold SQLite query. */
+  defer?: boolean;
+  /** Custom freshness TTL in ms (defaults to 5m, or 60m when key[1] is a date string). */
+  ttlMs?: number;
+};
+
+/**
+ * Cached screen query hook with in-memory LRU, optional AsyncStorage persistence, and smooth day-swipe support.
+ */
+export function useScreen<T>(query: (ctx: QueryCtx) => Promise<T>, key: ScreenKey, opts?: UseScreenOptions): ScreenState<T> {
   const k = cacheKey(key);
+  const persist = shouldPersist(key);
+  const ttl = opts?.ttlMs ?? (typeof key[1] === "string" ? HISTORICAL_FRESH_MS : FRESH_MS);
   const ready = useScreenReady();
   const v = useDataVersion(ready);
   const entry = useSyncExternalStore(subscribeCache, () => cache.get(k));
-  // A result in memory when the screen mounted shows at once; a cold one waits for the opening transition to end, so
-  // the first render of the page does not land mid-slide. Once shown, results keep showing (a blurred screen too).
+
   const [settled, setSettled] = useState(() => !!opts?.eager || cache.has(k));
   if (!settled && ready && entry) setSettled(true);
   const [tick, setTick] = useState(0);
   const [error, setError] = useState<{ k: string; error: Error }>();
+  const lastShownRef = useRef<T | undefined>(undefined);
+
   const reload = useCallback(() => {
     const e = cache.get(k);
     if (e) e.at = 0;
@@ -113,16 +143,49 @@ export function useScreen<T>(query: (ctx: QueryCtx) => Promise<T>, key: ScreenKe
   }, [k]);
 
   useEffect(() => {
-    if (fresh(cache.get(k))) return;
+    if (fresh(cache.get(k), ttl)) return;
     let live = true;
-    load(k, query).catch((e: unknown) => live && setError({ k, error: e instanceof Error ? e : new Error(String(e)) }));
+    let interactionHandle: { cancel: () => void } | null = null;
+
+    const run = () => {
+      if (!live) return;
+      load(k, query, persist).catch((e: unknown) => live && setError({ k, error: e instanceof Error ? e : new Error(String(e)) }));
+    };
+
+    const start = () => {
+      if (opts?.defer && !cache.has(k)) {
+        interactionHandle = InteractionManager.runAfterInteractions(run);
+      } else {
+        run();
+      }
+    };
+
+    if (persist && !cache.has(k)) {
+      AsyncStorage.getItem(`${DISK_PREFIX}${k}`)
+        .then((raw) => {
+          if (!live || !raw || cache.has(k)) return;
+          const parsed = JSON.parse(raw) as Entry;
+          if (parsed && sameLanguage(parsed) && Date.now() - parsed.at < 24 * 60 * 60_000) {
+            cache.set(k, { ...parsed, version: dataVersion() });
+            emitCache();
+          }
+        })
+        .catch(() => {})
+        .finally(start);
+    } else {
+      start();
+    }
+
     return () => {
       live = false;
+      interactionHandle?.cancel();
     };
-    // Inline queries change identity each render; their dependencies are in the key. `ready` re-checks on focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [k, v, ready, tick]);
+  }, [k, v, ready, tick, ttl, persist]);
 
-  const shown = sameLanguage(entry) && settled ? (entry.data as T) : undefined;
-  return { data: shown, error: error?.k === k ? error.error : undefined, loading: !fresh(entry), reload };
+  const current = sameLanguage(entry) && settled ? (entry.data as T) : undefined;
+  if (current !== undefined) lastShownRef.current = current;
+  const shown = current ?? (opts?.keepPrevious ? lastShownRef.current : undefined);
+
+  return { data: shown, error: error?.k === k ? error.error : undefined, loading: !fresh(entry, ttl), reload };
 }

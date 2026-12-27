@@ -1,5 +1,6 @@
 // Recovery `/recovery?d=` (spec §7.2, §11 R34): the ring, today's inputs against the last 30 days, behaviours, trends.
 // Ported from pulse src/app/(app)/recovery/{page,loading}.tsx.
+import { useEffect } from "react"
 import { View } from "react-native"
 import { useLocalSearchParams } from "expo-router"
 import { useTranslation } from "react-i18next"
@@ -9,6 +10,7 @@ import { i18n } from "@/i18n/config"
 import { ActivityCoach } from "@/screens/coach/ActivityCoach"
 import { dayHref, parseDay, stepDay, trendHref } from "@/lib/url"
 import { DAY, formatDay } from "@/lib/format"
+import { addDays } from "@/lib/time"
 import { ShareButton } from "@/ui/share/ShareButton"
 import { getRecoveryExtras } from "@/queries/mobileExtras"
 import { getRecovery } from "@/queries/recovery"
@@ -24,7 +26,7 @@ import { useShellCalendar } from "@/ui/shells/ShellStatus"
 import { RECOVERY_INFO } from "@/screens/_lib/info"
 import { statProps, TodayVsLegend } from "@/screens/_lib/view"
 import { WeeklyTrends, WeeklyTrendsSkeleton } from "@/screens/trends/WeeklyTrends"
-import { useScreen } from "@/screens/useScreen"
+import { preloadWhenIdle, useScreen } from "@/screens/useScreen"
 import { HrvStatusCard } from "@/screens/health/HrvStatusCard"
 import { BehaviorInsights } from "./BehaviorInsights"
 import { DialDetailSkeleton, Divided, ScreenError } from "./shared"
@@ -45,10 +47,21 @@ export function RecoveryScreen() {
   const { t } = useTranslation("recovery")
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
   const [, setDay] = useSelectedDay()
-  const { firstDay } = useShellCalendar()
+  const { today: shellToday, firstDay } = useShellCalendar()
   const setup = useCoachSetup()
   const coach = coachReady(setup)
-  const { data, error, reload } = useScreen(recoveryQuery(raw), recoveryKey(raw))
+  const { data, error, reload } = useScreen(recoveryQuery(raw), recoveryKey(raw), { keepPrevious: true, defer: true })
+  const activeDay = data?.d ?? (raw || shellToday)
+  useEffect(() => {
+    if (!shellToday || !activeDay) return
+    const items = [addDays(activeDay, -1), addDays(activeDay, 1)]
+      .filter((day) => day && day <= shellToday && (!firstDay || day >= firstDay))
+      .map((day) => {
+        const arg = day === shellToday ? undefined : day
+        return { query: recoveryQuery(arg), key: recoveryKey(arg) }
+      })
+    return preloadWhenIdle(items, 200)
+  }, [activeDay, shellToday, firstDay])
 
   if (!data) return error ? <ScreenError title={t("title")} retry={reload} /> : <RecoverySkeleton />
   const { d, today, vm, extras, weekly } = data

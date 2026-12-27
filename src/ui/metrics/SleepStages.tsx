@@ -1,6 +1,6 @@
 import { i18n } from "@/i18n/config";
 import { useTranslation } from "react-i18next";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { DATA_COLORS, deltaTone, GOOD_DIRECTION } from "@/lib/bands";
@@ -208,37 +208,40 @@ function StageBarFill({ pct, color }: { pct: number; color: string }) {
  * The reference app's "Last night's sleep" card (spec §7.5, §11 V8, R9): the hours hero, the overnight heart rate, then the
  * stages as a breakdown (rows) or a timeline (hypnogram). Choosing a stage row lights its stretches on the heart-rate line.
  */
-export function SleepStages({ hours, hr, data, restorative }: SleepStagesProps) {
-  const { t } = useTranslation("ui");
-  const empty = t("sleepStages.empty");
-  const { c } = useTheme();
-  const [selected, setSelected] = useState<Stage>("awake");
-  const segments = data?.value?.segments;
-  const highlight = useMemo(() => (segments?.length ? segments.filter((g) => g.stage === selected) : undefined), [segments, selected]);
-  return (
-    <MetricState
-      metric={hours}
-      skeleton={<SleepStagesSkeleton />}
-      renderReason={(r, meta) => (
-        <View className="items-center">
-          <ReasonPlaceholder reason={r} nightsLeft={meta.nightsLeft} size="md" />
-        </View>
-      )}
-    >
-      {(h) => (
-        <View className="gap-4">
-          <HoursHero h={h} />
-          <SleepHrChart data={hr} highlight={highlight} color={c[`stage-${selected}`]} />
-          <View className="border-t border-border pt-4">
-            <MetricState metric={data} skeleton={<StageRowsSkeleton />} empty={<EmptyState body={empty} />} renderReason={(r) => <ReasonPlaceholder reason={r} size="md" />}>
-              {(night) => (night.segments.length ? <Rows night={night} selected={selected} onSelect={setSelected} restorative={restorative} /> : <EmptyState body={empty} />)}
-            </MetricState>
+export const SleepStages = Object.assign(
+  memo(function SleepStages({ hours, hr, data, restorative }: SleepStagesProps) {
+    const { t } = useTranslation("ui");
+    const empty = t("sleepStages.empty");
+    const { c } = useTheme();
+    const [selected, setSelected] = useState<Stage>("awake");
+    const segments = data?.value?.segments;
+    const highlight = useMemo(() => (segments?.length ? segments.filter((g) => g.stage === selected) : undefined), [segments, selected]);
+    return (
+      <MetricState
+        metric={hours}
+        skeleton={<SleepStagesSkeleton />}
+        renderReason={(r, meta) => (
+          <View className="items-center">
+            <ReasonPlaceholder reason={r} nightsLeft={meta.nightsLeft} size="md" />
           </View>
-        </View>
-      )}
-    </MetricState>
-  );
-}
+        )}
+      >
+        {(h) => (
+          <View className="gap-4">
+            <HoursHero h={h} />
+            <SleepHrChart data={hr} highlight={highlight} color={c[`stage-${selected}`]} />
+            <View className="border-t border-border pt-4">
+              <MetricState metric={data} skeleton={<StageRowsSkeleton />} empty={<EmptyState body={empty} />} renderReason={(r) => <ReasonPlaceholder reason={r} size="md" />}>
+                {(night) => (night.segments.length ? <Rows night={night} selected={selected} onSelect={setSelected} restorative={restorative} /> : <EmptyState body={empty} />)}
+              </MetricState>
+            </View>
+          </View>
+        )}
+      </MetricState>
+    );
+  }),
+  { Skeleton: SleepStagesSkeleton },
+);
 
 function StageRowsSkeleton() {
   const { t } = useTranslation("ui");
@@ -288,4 +291,3 @@ export function SleepStagesSkeleton() {
     </View>
   );
 }
-SleepStages.Skeleton = SleepStagesSkeleton;
