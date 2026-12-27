@@ -117,16 +117,16 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
 
   /** Home's md dial (ScoreDial): the 4°-356° track and fill on a 92-unit box, the value in Barlow inside, the label under it. */
   private fun ring(c: Canvas, metric: JSONObject?, value: String, unit: String, label: String, valid: Boolean, caption: String, width: Float, height: Float) {
-    val labelP = labelPaint()
-    val captionP = captionPaint()
-    val labelH = lineHeight(labelP)
-    val captionH = if (caption.isBlank()) 0f else lineHeight(captionP)
-    val d = min(min(width - 8, 112f), height - 4 - labelH - captionH).coerceAtLeast(24f)
-    val top = max(0f, (height - d - 4 - labelH - captionH) / 2)
+    val labelP = labelPaint(size = 11.5f)
+    val captionP = captionPaint(size = 10f)
+    val labelH = labelP.textSize * 1.2f
+    val captionH = if (caption.isBlank()) 0f else captionP.textSize * 1.2f
+    val d = min(min(width - 4, 128f), height - 2 - labelH - captionH).coerceAtLeast(28f)
+    val top = max(0f, (height - d - 2 - labelH - captionH) / 2)
     val cx = width / 2; val cy = top + d / 2; val k = d / 92
     val r = d / 2 - 5 * k
     val oval = RectF(cx - r, cy - r, cx + r, cy + r)
-    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT; color = track; strokeWidth = 5.5f * k }
+    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT; color = track; strokeWidth = 6.2f * k }
     c.drawArc(oval, -90f, 360f, false, stroke)
     val tLow = metric?.optDouble("targetLow", Double.NaN) ?: Double.NaN
     val tHigh = metric?.optDouble("targetHigh", Double.NaN) ?: Double.NaN
@@ -138,25 +138,25 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
         strokeCap = Paint.Cap.BUTT
         color = 0xFFFFFFFF.toInt()
         alpha = 70
-        strokeWidth = 5.5f * k
+        strokeWidth = 6.2f * k
       }
       if (sweepDeg > 0f) c.drawArc(oval, startDeg, sweepDeg, false, rangeP)
     }
     val progress = metric?.optDouble("progress", Double.NaN) ?: Double.NaN
     if (valid && progress.isFinite() && progress > 0) {
-      stroke.color = dataColor(metric); stroke.strokeWidth = 6 * k; stroke.strokeCap = Paint.Cap.ROUND
+      stroke.color = dataColor(metric); stroke.strokeWidth = 6.8f * k; stroke.strokeCap = Paint.Cap.ROUND
       c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
     }
     if (tLow.isFinite()) {
       val tMid = if (tHigh.isFinite()) (tLow + tHigh) / 2.0 else tLow
       val rad = Math.toRadians((-90.0 + 360.0 * (tMid.coerceIn(0.0, 100.0) / 100.0)))
-      val rIn = r - 3f * k
-      val rOut = r + 3f * k
+      val rIn = r - 3.5f * k
+      val rOut = r + 3.5f * k
       val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.BUTT
         color = 0xFFFFFFFF.toInt()
-        strokeWidth = 3f * k
+        strokeWidth = 3.2f * k
       }
       c.drawLine(
         (cx + rIn * kotlin.math.cos(rad)).toFloat(),
@@ -167,12 +167,12 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
       )
     }
     val hole = d - 16 * k
-    val valueP = paint(if (valid) fg else muted, hole * .38f, numericUnit, -.01f, scaled = false)
-    val unitP = paint(valueP.color, hole * .38f * .58f, numeric, scaled = false)
+    val valueP = paint(if (valid) fg else muted, hole * .44f, numericUnit, -.01f, scaled = false)
+    val unitP = paint(valueP.color, hole * .44f * .55f, numeric, scaled = false)
     val bounds = Rect().also { valueP.getTextBounds("0", 0, 1, it) }
-    valueUnit(c, value, unit, cx, cy - (bounds.top + bounds.bottom) / 2f, hole * .88f, valueP, unitP, center = true)
-    line(c, label.uppercase(Locale.getDefault()), cx, top + d + 4 + labelH / 2, width - 4, labelP, Paint.Align.CENTER)
-    line(c, caption, cx, top + d + 4 + labelH + captionH / 2, width - 4, captionP, Paint.Align.CENTER)
+    valueUnit(c, value, unit, cx, cy - (bounds.top + bounds.bottom) / 2f, hole * .90f, valueP, unitP, center = true)
+    line(c, label.uppercase(Locale.getDefault()), cx, top + d + 2 + labelH / 2, width - 4, labelP, Paint.Align.CENTER)
+    line(c, caption, cx, top + d + 2 + labelH + captionH / 2, width - 4, captionP, Paint.Align.CENTER)
   }
 
   private fun liveCard(c: Canvas, rect: RectF) {
@@ -229,7 +229,7 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     width: Float,
     height: Float,
   ): Bitmap = image(width, height) { c ->
-    val gap = 6f
+    val gap = 5f
     // Very short widget (e.g. 2x1 or 4x1): render the compact live HR pill smoothly across the full width.
     if (height < 90f) {
       val bmp = compactHeartRate(hrMetric, hrUsable, hrStatus, width, height)
@@ -250,9 +250,9 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
 
     if (topRow.isNotEmpty()) {
       val rowH = when {
-        showHrBanner && bottomRow.isNotEmpty() -> availH * .42f
-        showHrBanner -> availH * .54f
-        bottomRow.isNotEmpty() -> availH * .56f
+        showHrBanner && bottomRow.isNotEmpty() -> availH * .44f
+        showHrBanner -> availH * .56f
+        bottomRow.isNotEmpty() -> availH * .58f
         else -> availH
       }
       val cellW = (width - gap * (topRow.size - 1)) / topRow.size
@@ -271,7 +271,7 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     }
 
     if (showHrBanner) {
-      val hrH = if (bottomRow.isNotEmpty()) availH * .32f else availH * .46f
+      val hrH = if (bottomRow.isNotEmpty()) availH * .30f else availH * .44f
       val bmp = heartRate(hrMetric, hrUsable, "Heart rate", hrStatus, "30 min", width, hrH)
       c.drawBitmap(bmp, null, RectF(0f, y, width, y + hrH), null)
       y += hrH + gap
@@ -304,23 +304,24 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
   /** The app's stat card: the label at the top, the value and unit (ValueUnit) at the foot, an honest-state caption under it. */
   private fun statCard(c: Canvas, rect: RectF, key: String, value: String, unit: String, label: String, caption: String, isLive: Boolean = false, liveBpm: Int = 0) {
     if (isLive) liveCard(c, rect) else card(c, rect)
-    val pad = min(10f, rect.height() * .13f).coerceAtLeast(6f)
+    val pad = min(8f, rect.height() * .10f).coerceAtLeast(5f)
     val accent = if (isLive) zoneColor(liveBpm) else secondary
     val labelP = labelPaint(if (isLive) accent else secondary, 10.5f)
-    val captionP = if (isLive) paint(accent, 10f, labelFace, 0f) else captionPaint(10f)
-    val labelH = lineHeight(labelP)
-    val captionH = lineHeight(captionP)
-    val shortCaption = if (key == "heart_rate") caption.removePrefix("At ").removePrefix("at ").trim() else caption
+    val captionP = if (isLive) paint(accent, 9.5f, labelFace, 0f) else captionPaint(9.5f)
+    val labelH = labelP.textSize * 1.15f
+    val captionH = captionP.textSize * 1.15f
+    val rawCaption = if (key == "heart_rate") caption.removePrefix("At ").removePrefix("at ").trim() else caption
+    val shortCaption = if (key == "heart_rate" && rect.width() < 120f) rawCaption.replace(" · Bluetooth", "") else rawCaption
     val hasCaption = shortCaption.isNotBlank()
     val capSpace = if (hasCaption) captionH + 1f else 0f
     val left = rect.left + pad; val inner = rect.width() - 2 * pad
     var labelLeft = left
     if (key == "heart_rate") { heart(c, left, rect.top + pad + labelH / 2 - 5, 10.5f); labelLeft += 13.5f }
     line(c, label.uppercase(Locale.getDefault()), labelLeft, rect.top + pad + labelH / 2, inner - (labelLeft - left), labelP)
-    val room = (rect.height() - 2 * pad - labelH - capSpace).coerceAtLeast(16f)
-    val size = min(28f, room * .90f).coerceAtLeast(15f)
+    val room = (rect.height() - 2 * pad - labelH - capSpace).coerceAtLeast(18f)
+    val size = min(28f, room * .98f).coerceAtLeast(18f)
     val valueP = paint(if (value == "--") muted else fg, size, numeric, -.01f, scaled = false)
-    val unitP = paint(if (isLive) accent else secondary, max(11f, size * .46f), numericUnit, scaled = false)
+    val unitP = paint(if (isLive) accent else secondary, max(11.5f, size * .48f), numericUnit, scaled = false)
     val baseline = rect.top + pad + labelH + (room + size * .72f) / 2f
     valueUnit(c, value, unit, left, baseline, inner, valueP, unitP, center = false)
     if (hasCaption) line(c, shortCaption, left, rect.bottom - pad - captionH / 2, inner, captionP)
