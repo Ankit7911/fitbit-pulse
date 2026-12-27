@@ -9,9 +9,11 @@ import { formatLogStrain } from "@/lib/strainScale";
 import { Button } from "@/ui/Button";
 import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Pencil, Sun, TriangleAlert, X } from "lucide-react-native";
 import { isDashboardKey } from "@/lib/dashboard";
+import { isNetOnTarget, useCalorieGoal } from "@/lib/calorieGoal";
 import { dashboardChoice } from "@/actions/dashboard";
 import { homeLayout } from "@/actions/homeLayout";
 import type { HomeLayout, HomeModule } from "@/lib/homeLayout";
+import { useNutritionTargets } from "@/state/nutrition";
 import type { QueryCtx } from "@/queries/ctx";
 import { addDays } from "@/lib/time";
 import { clock, DAY, formatDay, formatValue, rangeLabel } from "@/lib/format";
@@ -147,6 +149,22 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
   const dashboardKeysShown = useMemo(() => vm.keyStats.map((s) => s.key).filter(isDashboardKey), [vm.keyStats]);
   const imported = useMemo(() => vm.activities.items.flatMap((it) => (it.kind === "activity" ? [{ id: it.id, start: it.start, end: it.end }] : [])), [vm.activities.items]);
   const recorded = useRecordedRows(d, timeZone, imported);
+  const [goalMode] = useCalorieGoal();
+  const { custom: customTargets } = useNutritionTargets();
+  const kcalTarget = customTargets.kcal ?? vm.calorieBalance?.kcalOut ?? 2200;
+  const proteinTarget = customTargets.protein ?? 120;
+  const carbsTarget = customTargets.carbs ?? 250;
+  const fatTarget = customTargets.fat ?? 70;
+  const nutritionContext = useMemo(() => {
+    const parts: string[] = [];
+    if (vm.nutrition) {
+      parts.push(`Intake: ${vm.nutrition.kcal} / ${Math.round(kcalTarget)} kcal, Protein ${vm.nutrition.protein}/${Math.round(proteinTarget)}g, Carbs ${vm.nutrition.carbs}/${Math.round(carbsTarget)}g, Fat ${vm.nutrition.fat}/${Math.round(fatTarget)}g.`);
+    }
+    if (vm.calorieBalance && vm.calorieBalance.kcalOut !== null) {
+      parts.push(`Burned: ${vm.calorieBalance.kcalOut} kcal${vm.calorieBalance.net !== null ? `, Net: ${vm.calorieBalance.net > 0 ? "+" : ""}${vm.calorieBalance.net} kcal` : ""}.`);
+    }
+    return parts.length > 0 ? parts.join(" ") : null;
+  }, [vm.nutrition, vm.calorieBalance, kcalTarget, proteinTarget, carbsTarget, fatTarget]);
 
   // Home's blocks under the dials, keyed as Edit Home stores them; null where the day has nothing to show.
   const modules: Record<HomeModule, ReactNode> = {
@@ -160,7 +178,7 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
         <View className="min-w-0 flex-1 flex-row"><StressCard vm={vm} href={at("/health/stress")} timeZone={timeZone} /></View>
       </View>
     ),
-    insights: vm.insights.length > 0 && <HomeInsight day={d} items={vm.insights.map((it) => ({ ...it, href: at(it.href) }))} />,
+    insights: vm.insights.length > 0 && <HomeInsight day={d} items={vm.insights.map((it) => ({ ...it, href: at(it.href) }))} nutritionContext={nutritionContext} isToday={vm.isToday} />,
     myDay: (
       <SectionShell variant="section" title={t("section.myDay")} action={<PlusKey label={vm.isToday ? t("add.today") : t("add.day", { day: formatDay(d, DAY.short) })} />}>
         <View className="gap-3">
@@ -177,76 +195,92 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
     ),
     journal: <JournalWeek vm={vm} at={at} />,
     nutrition: (
-      <SectionShell variant="card" title="Nutrition" info={false} href="/nutrition">
+      <SectionShell variant="card" title="Nutrition" info={false} href={at("/nutrition")} action={{ label: "+ Log", href: vm.isToday ? "/food" : `/food?d=${d}` }}>
         {vm.nutrition ? (
-          <View className="flex-row gap-2">
-            {[
-              { label: "Calories", value: `${vm.nutrition.kcal} kcal` },
-              { label: "Protein", value: `${vm.nutrition.protein}g` },
-              { label: "Carbs", value: `${vm.nutrition.carbs}g` },
-              { label: "Fat", value: `${vm.nutrition.fat}g` },
-            ].map((m) => (
-              <View key={m.label} className="flex-1 items-center rounded-xl bg-secondary py-2">
-                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{m.label}</Text>
-                <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">{m.value}</Text>
-              </View>
-            ))}
+          <View className="gap-2.5">
+            <View className="flex-row gap-2">
+              {[
+                { label: "Calories", val: vm.nutrition.kcal, target: kcalTarget, unit: "kcal", value: `${vm.nutrition.kcal}` },
+                { label: "Protein", val: vm.nutrition.protein, target: proteinTarget, unit: "g", value: `${vm.nutrition.protein}g` },
+                { label: "Carbs", val: vm.nutrition.carbs, target: carbsTarget, unit: "g", value: `${vm.nutrition.carbs}g` },
+                { label: "Fat", val: vm.nutrition.fat, target: fatTarget, unit: "g", value: `${vm.nutrition.fat}g` },
+              ].map((m) => {
+                const pct = m.target > 0 ? Math.min(100, Math.round((m.val / m.target) * 100)) : 0;
+                return (
+                  <View key={m.label} className="flex-1 items-center rounded-xl bg-secondary px-1.5 py-2">
+                    <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{m.label}</Text>
+                    <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">{m.value}</Text>
+                    <View className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-background/60">
+                      <View className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+            <Text className="text-[11px] text-muted-foreground">
+              {kcalTarget >= vm.nutrition.kcal
+                ? `${Math.round(kcalTarget - vm.nutrition.kcal).toLocaleString()} kcal remaining of ${Math.round(kcalTarget).toLocaleString()} kcal target`
+                : `${Math.round(vm.nutrition.kcal - kcalTarget).toLocaleString()} kcal over ${Math.round(kcalTarget).toLocaleString()} kcal target`}
+            </Text>
           </View>
         ) : (
           <Text className="text-[14px] leading-5 text-foreground-secondary">
-            No food logged today — tap to add or snap a meal.
+            {vm.isToday ? "No food logged today — tap to add or snap a meal." : "No food logged on this day — tap + Log to add."}
           </Text>
         )}
       </SectionShell>
     ),
-    calorieBalance: vm.calorieBalance && (
-      <SectionShell variant="card" title="Calorie Balance" info={false} href={at("/nutrition?section=balance")}>
-        <View className="gap-2.5">
-          <View className="flex-row gap-2">
-            <View className="flex-1 items-center rounded-xl bg-secondary py-2">
-              <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
-              <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
-                {vm.calorieBalance.kcalIn !== null ? `${vm.calorieBalance.kcalIn.toLocaleString()} kcal` : "—"}
-              </Text>
-            </View>
-            <View className="flex-1 items-center rounded-xl bg-secondary py-2">
-              <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
-              <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
-                {vm.calorieBalance.kcalOut !== null ? `${vm.calorieBalance.kcalOut.toLocaleString()} kcal` : "—"}
-              </Text>
-            </View>
-            <View className="flex-1 items-center rounded-xl bg-secondary py-2">
-              <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                {vm.calorieBalance.net === null ? "Net" : vm.calorieBalance.net <= 0 ? "Deficit" : "Surplus"}
-              </Text>
-              <Text
-                className={cn(
-                  "mt-0.5 font-numeric text-sm font-bold tabular-nums",
-                  vm.calorieBalance.net === null ? "text-foreground" : vm.calorieBalance.net <= 0 ? "text-optimal-text" : "text-warning-text",
-                )}
-              >
-                {vm.calorieBalance.net !== null ? `${Math.abs(vm.calorieBalance.net).toLocaleString()} kcal` : "—"}
-              </Text>
-            </View>
-          </View>
-          {vm.calorieBalance.kcalIn !== null && vm.calorieBalance.kcalOut !== null && vm.calorieBalance.kcalOut > 0 && (
-            <View className="gap-1">
-              <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                <View
-                  className={cn("h-full rounded-full", vm.calorieBalance.net != null && vm.calorieBalance.net <= 0 ? "bg-optimal" : "bg-warning")}
-                  style={{ width: `${Math.min(100, Math.round((vm.calorieBalance.kcalIn / vm.calorieBalance.kcalOut) * 100))}%` }}
-                />
-              </View>
-              {vm.calorieBalance.restingKcal !== null && vm.calorieBalance.activeKcal !== null && (
-                <Text className="text-[11px] text-muted-foreground">
-                  Burn split: {vm.calorieBalance.restingKcal.toLocaleString()} resting · {vm.calorieBalance.activeKcal.toLocaleString()} active
+    calorieBalance: vm.calorieBalance && (() => {
+      const onTarget = isNetOnTarget(vm.calorieBalance.net, goalMode);
+      return (
+        <SectionShell variant="card" title="Calorie Balance" info={false} href={at("/nutrition?section=balance")}>
+          <View className="gap-2.5">
+            <View className="flex-row gap-2">
+              <View className="flex-1 items-center rounded-xl bg-secondary py-2">
+                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
+                <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+                  {vm.calorieBalance.kcalIn !== null ? `${vm.calorieBalance.kcalIn.toLocaleString()} kcal` : "—"}
                 </Text>
-              )}
+              </View>
+              <View className="flex-1 items-center rounded-xl bg-secondary py-2">
+                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Burned</Text>
+                <Text className="mt-0.5 font-numeric text-sm font-bold tabular-nums text-foreground">
+                  {vm.calorieBalance.kcalOut !== null ? `${vm.calorieBalance.kcalOut.toLocaleString()} kcal` : "—"}
+                </Text>
+              </View>
+              <View className="flex-1 items-center rounded-xl bg-secondary py-2">
+                <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                  {vm.calorieBalance.net === null ? "Net" : vm.calorieBalance.net <= 0 ? "Deficit" : "Surplus"}
+                </Text>
+                <Text
+                  className={cn(
+                    "mt-0.5 font-numeric text-sm font-bold tabular-nums",
+                    vm.calorieBalance.net === null ? "text-foreground" : onTarget ? "text-optimal-text" : "text-warning-text",
+                  )}
+                >
+                  {vm.calorieBalance.net !== null ? `${Math.abs(vm.calorieBalance.net).toLocaleString()} kcal` : "—"}
+                </Text>
+              </View>
             </View>
-          )}
-        </View>
-      </SectionShell>
-    ),
+            {vm.calorieBalance.kcalIn !== null && vm.calorieBalance.kcalOut !== null && vm.calorieBalance.kcalOut > 0 && (
+              <View className="gap-1">
+                <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                  <View
+                    className={cn("h-full rounded-full", onTarget ? "bg-optimal" : "bg-warning")}
+                    style={{ width: `${Math.min(100, Math.round((vm.calorieBalance.kcalIn / vm.calorieBalance.kcalOut) * 100))}%` }}
+                  />
+                </View>
+                {vm.calorieBalance.restingKcal !== null && vm.calorieBalance.activeKcal !== null && (
+                  <Text className="text-[11px] text-muted-foreground">
+                    Burn split: {vm.calorieBalance.restingKcal.toLocaleString()} resting · {vm.calorieBalance.activeKcal.toLocaleString()} active
+                  </Text>
+                )}
+              </View>
+            )}
+          </View>
+        </SectionShell>
+      );
+    })(),
     energy: vm.energyBank.value && <EnergyCard eb={vm.energyBank.value} timeZone={timeZone} href={at("/health/energy")} />,
     dashboard: (
       <SectionShell variant="section" title={t("section.myDashboard")} action={<EditDashboardButton keys={dashboardKeysShown} empty={vm.dashboard.empty} />}>

@@ -12,7 +12,7 @@ import { Check, ChevronLeft, ChevronRight, LoaderCircle, Pencil, X } from "lucid
 import { addCustomTag, loadCheckIn, saveCheckIn } from "@/actions/journal";
 import { actionCtx, dataChanged, queryCtx, refresh } from "@/state/app";
 import { foodEntry } from "@/queries/food";
-import { fromWall, localDay } from "@/lib/time";
+import { fromWall, localDay, wall } from "@/lib/time";
 import { behavior, followUpText, JOURNAL_SECTIONS, questionOf, type JournalSection } from "@/lib/behaviors";
 import { DAY, dayLabel, formatDay, MISSING } from "@/lib/format";
 import { addDays, parseDay } from "@/lib/url";
@@ -142,10 +142,11 @@ export function CheckInPage() {
       .then(([r, sTags, sAll, mood, prefills, entries]) => {
         if (!live) return;
         if (!r.ok) return setLoadError(true);
-        const anyFood = entries.some((e) => {
+        const foodEntries = entries.flatMap((e) => {
           const fe = foodEntry(e);
-          return fe !== null && localDay(e.ts, timeZone) === request.day;
+          return fe !== null && localDay(e.ts, timeZone) === request.day ? [{ e, fe }] : [];
         });
+        const anyFood = foodEntries.length > 0;
         setHasFoodForDay(anyFood);
         setData({ day: request.day, ...r.data, tags: r.data.tags.map(withQuestion) });
         setScaleTags(sTags);
@@ -153,6 +154,15 @@ export function CheckInPage() {
         const mergedValues: Values = { ...r.data.checkIn.entries };
         for (const [k, v] of Object.entries(prefills.yesNo)) {
           if (mergedValues[k] === undefined) mergedValues[k] = v;
+        }
+        if (anyFood) {
+          const hasLateMeal = foodEntries.some(({ e }) => Number(wall(e.ts, timeZone).time.slice(0, 2)) >= 21);
+          const hasAfternoonSnack = foodEntries.some(({ e }) => {
+            const hr = Number(wall(e.ts, timeZone).time.slice(0, 2));
+            return hr >= 14 && hr <= 17;
+          });
+          if (hasLateMeal && mergedValues.late_meal === undefined) mergedValues.late_meal = 1;
+          if (hasAfternoonSnack && mergedValues.afternoon_snack === undefined) mergedValues.afternoon_snack = 1;
         }
         setValues(mergedValues);
         const dayScale = sAll[request.day] ?? {};

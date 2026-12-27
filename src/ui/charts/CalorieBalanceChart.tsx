@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Group, RoundedRect } from "@shopify/react-native-skia";
 import { DATA_COLORS } from "@/lib/bands";
+import { FORMATS } from "@/lib/format";
 import { alpha } from "../color";
 import { useTheme } from "../theme";
-import { bandCenters, barWidth, linearScale, ticksIn } from "./geometry";
-import { ChartFigure, ChartLabel, DashedLine, GridLines, labelGutter, Pill, PlotCanvas } from "./ChartFrame";
+import { bandCenters, barWidth, linearScale, nearestIndex, ticksIn } from "./geometry";
+import { ChartFigure, ChartLabel, DashedLine, GridLines, labelGutter, Pill, PlotCanvas, ScrubLayer, ScrubTick, TooltipCard, TooltipLine } from "./ChartFrame";
 
 export type BalanceBar = {
   label: string;
@@ -20,9 +22,10 @@ const HEIGHT = 176;
 const AXIS_H = 30;
 const MAX_BAR = 14;
 
-/** Seven days of calories in (coloured by zone) beside calories out (grey), with the goal dashed. No tooltip: the summary and the day labels carry it. */
+/** Seven days of calories in (coloured by zone) beside calories out (grey), with the goal dashed and tap/scrub tooltip. */
 export function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summary: string; data: BalanceBar[]; goal: number; goalLabel: string }) {
   const { css, c } = useTheme();
+  const [x, setX] = useState<number | null>(null);
   const margin = { top: 8, right: labelGutter([goalLabel], 12), bottom: 0, left: 12 };
   return (
     <ChartFigure summary={summary} height={HEIGHT}>
@@ -33,11 +36,15 @@ export function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summar
         const y = linearScale([0, top], [y1, y0]);
         const { step, centers } = bandCenters(data.length, x0, x1, 0.1);
         const bw = Math.min(barWidth(step, 0.1, MAX_BAR * 2) / 2, MAX_BAR);
+        const ai = x === null ? -1 : nearestIndex(centers, x);
+        const active = ai >= 0 && (data[ai].kcalIn !== null || data[ai].kcalOut !== null) ? data[ai] : null;
+        const net = active && active.kcalIn !== null && active.kcalOut !== null ? Math.round(active.kcalIn - active.kcalOut) : null;
         return (
           <>
             <PlotCanvas width={width} height={height}>
               <GridLines ys={ticksIn(0, top, 5).map(y)} x0={x0} x1={x1} />
               <DashedLine x1={x0} x2={x1} y1={y(goal)} y2={y(goal)} color={c["chart-cursor"]} />
+              {active && <DashedLine x1={centers[ai]} x2={centers[ai]} y1={y0} y2={y1} color={c["chart-cursor"]} />}
               {data.map((d, i) => (
                 <Group key={i}>
                   {d.kcalIn !== null && d.zone && d.kcalIn > 0 && <RoundedRect x={centers[i] - bw - 1} y={y(d.kcalIn)} width={bw} height={y1 - y(d.kcalIn)} r={3} color={css(DATA_COLORS[ZONE_TOKEN[d.zone]].css)} />}
@@ -49,6 +56,33 @@ export function CalorieBalanceChart({ summary, data, goal, goalLabel }: { summar
               <ChartLabel key={i} x={centers[i]} y={y1 + 16} anchor="middle" w={Math.max(36, step)}>{d.label}</ChartLabel>
             ))}
             <Pill x={x1 + 4} y={y(goal)} text={goalLabel} />
+            <ScrubLayer width={width} height={height} onScrub={setX} />
+            <ScrubTick index={ai} />
+            {active && (
+              <TooltipCard
+                x={centers[ai]}
+                marks={[y(active.kcalIn ?? 0), y(active.kcalOut ?? 0)]}
+                width={width}
+                height={height}
+                title={active.label}
+              >
+                {active.kcalIn !== null && (
+                  <TooltipLine color={css(DATA_COLORS[ZONE_TOKEN[active.zone ?? "in"]].css)}>
+                    {`In: ${FORMATS.grouped(active.kcalIn)} kcal`}
+                  </TooltipLine>
+                )}
+                {active.kcalOut !== null && (
+                  <TooltipLine color={c["muted-foreground"]}>
+                    {`Out: ${FORMATS.grouped(Math.round(active.kcalOut))} kcal`}
+                  </TooltipLine>
+                )}
+                {net !== null && (
+                  <TooltipLine color={net <= 0 ? css(DATA_COLORS.optimal.css) : css(DATA_COLORS.warning.css)}>
+                    {`Net: ${net > 0 ? "+" : "-"}${FORMATS.grouped(Math.abs(net))} kcal`}
+                  </TooltipLine>
+                )}
+              </TooltipCard>
+            )}
           </>
         );
       }}

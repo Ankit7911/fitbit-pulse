@@ -5,7 +5,7 @@
 import { View } from "react-native";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { NotebookPen, Plus, Timer } from "lucide-react-native";
+import { Droplets, NotebookPen, Plus, Timer, Utensils } from "lucide-react-native";
 import { Gradient } from "@/ui/Gradient";
 import { haptic } from "@/ui/haptics";
 import { Icon } from "@/ui/Icon";
@@ -36,7 +36,7 @@ export function PlusKey({ label }: { label: string }) {
   );
 }
 
-/** The sheet's body: Start activity records a workout, "Complete your journal" opens the check-in. */
+/** The sheet's body: Start activity, Complete your journal, Log food, and Log water. */
 export function PlusPage({ label }: { label: string }) {
   const { t } = useTranslation(["home", "workouts"]);
   const item = "h-12 flex-row items-center gap-3 rounded-xl px-3";
@@ -52,6 +52,14 @@ export function PlusPage({ label }: { label: string }) {
         <Press activeBg="bg-fill-pressed" accessibilityRole="menuitem" onPress={() => router.replace("/checkin" as Href)} className={item}>
           <Icon icon={NotebookPen} size={20} tone="foreground-secondary" strokeWidth={1.75} />
           <Text className="text-[13px] font-bold uppercase leading-4 tracking-[0.1em]">{t("add.completeJournal")}</Text>
+        </Press>
+        <Press activeBg="bg-fill-pressed" accessibilityRole="menuitem" onPress={() => router.replace("/food" as Href)} className={item}>
+          <Icon icon={Utensils} size={20} tone="foreground-secondary" strokeWidth={1.75} />
+          <Text className="text-[13px] font-bold uppercase leading-4 tracking-[0.1em]">LOG FOOD</Text>
+        </Press>
+        <Press activeBg="bg-fill-pressed" accessibilityRole="menuitem" onPress={() => router.replace("/log?kind=water" as Href)} className={item}>
+          <Icon icon={Droplets} size={20} tone="foreground-secondary" strokeWidth={1.75} />
+          <Text className="text-[13px] font-bold uppercase leading-4 tracking-[0.1em]">LOG WATER</Text>
         </Press>
       </View>
     </TaskPage>

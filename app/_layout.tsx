@@ -142,6 +142,7 @@ function Screens({ onboarded }: { onboarded: boolean }) {
           <Stack.Screen name="health/heart-rate" />
           <Stack.Screen name="health/monitor" />
           <Stack.Screen name="health/stress" />
+          <Stack.Screen name="coach/memory" />
           <Stack.Screen name="journal/insights" />
           <Stack.Screen name="metric/[key]" />
           <Stack.Screen name="more/behaviours" />

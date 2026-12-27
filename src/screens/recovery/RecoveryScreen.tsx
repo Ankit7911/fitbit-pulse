@@ -1,8 +1,15 @@
 // Recovery `/recovery?d=` (spec §7.2, §11 R34): the ring, today's inputs against the last 30 days, behaviours, trends.
 // Ported from pulse src/app/(app)/recovery/{page,loading}.tsx.
+import { View } from "react-native"
 import { useLocalSearchParams } from "expo-router"
 import { useTranslation } from "react-i18next"
+import { coachReady } from "@/coach/providers"
+import { useCoachSetup } from "@/coach/session"
 import { i18n } from "@/i18n/config"
+import { EcgMark } from "@/ui/brand"
+import { push } from "@/ui/navigate"
+import { Press } from "@/ui/Press"
+import { Text } from "@/ui/Text"
 import { dayHref, parseDay, stepDay, trendHref } from "@/lib/url"
 import { DAY, formatDay } from "@/lib/format"
 import { ShareButton } from "@/ui/share/ShareButton"
@@ -42,6 +49,7 @@ export function RecoveryScreen() {
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
   const [, setDay] = useSelectedDay()
   const { firstDay } = useShellCalendar()
+  const coach = coachReady(useCoachSetup())
   const { data, error, reload } = useScreen(recoveryQuery(raw), recoveryKey(raw))
 
   if (!data) return error ? <ScreenError title={t("title")} retry={reload} /> : <RecoverySkeleton />
@@ -54,30 +62,47 @@ export function RecoveryScreen() {
   const dial = <ScoreDial variant="recovery" size="lg" value={r.value} reason={r.reason} nightsLeft={r.nightsLeft} provisional={r.provisional} tags={r.tags} />
 
   return (
-    <DetailShell
-      title={t("title")}
-      bodySkeleton={<WeeklySkeleton />}
-      info={RECOVERY_INFO}
-      dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
-      onSwipe={onSwipe}
-      notch
-      share={r.value !== null && <ShareButton title={t("title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
-      hero={dial}
-      summary={
-        <Card className="gap-0 px-4 py-1">
-          <Divided>
-            {extras.summary.map((k) => (
-              <KeyStatRow key={k.key} variant="row" {...statProps(k, { d, today })} />
-            ))}
-          </Divided>
-          <TodayVsLegend period={t("legendPeriod")} />
-        </Card>
-      }
-      insight={vm.insight ? <InsightCard body={vm.insight} action={{ label: t("exploreInsights"), href: trendHref("recovery", { d, today }) }} /> : null}
-      primary={<BehaviorInsights chips={extras.behaviors} href={dayHref("/journal/insights", d, today)} />}
-      secondary={[<HrvStatusCard key="hrv" d={d} />]}
-      footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
-    />
+    <View className="flex-1">
+      <DetailShell
+        title={t("title")}
+        bodySkeleton={<WeeklySkeleton />}
+        info={RECOVERY_INFO}
+        dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
+        onSwipe={onSwipe}
+        notch
+        floatingAction={coach}
+        share={r.value !== null && <ShareButton title={t("title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
+        hero={dial}
+        summary={
+          <Card className="gap-0 px-4 py-1">
+            <Divided>
+              {extras.summary.map((k) => (
+                <KeyStatRow key={k.key} variant="row" {...statProps(k, { d, today })} />
+              ))}
+            </Divided>
+            <TodayVsLegend period={t("legendPeriod")} />
+          </Card>
+        }
+        insight={vm.insight ? <InsightCard body={vm.insight} action={{ label: t("exploreInsights"), href: trendHref("recovery", { d, today }) }} /> : null}
+        primary={<BehaviorInsights chips={extras.behaviors} href={dayHref("/journal/insights", d, today)} />}
+        secondary={[<HrvStatusCard key="hrv" d={d} />]}
+        footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
+      />
+      {coach && (
+        <View pointerEvents="box-none" className="absolute inset-x-4 bottom-6 items-end">
+          <Press
+            accessibilityRole="button"
+            accessibilityLabel="Ask Coach about recovery"
+            activeScale={0.96}
+            onPress={() => push(`/coach?q=${encodeURIComponent(`How is my recovery (${r.value !== null ? `${Math.round(r.value)}%` : "today"}) looking for ${d}?`)}`)}
+            className="flex-row items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2.5 shadow-sm"
+          >
+            <EcgMark height={12} tone="foreground" />
+            <Text className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">Ask Coach</Text>
+          </Press>
+        </View>
+      )}
+    </View>
   )
 }
 

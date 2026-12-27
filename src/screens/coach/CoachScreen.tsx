@@ -84,7 +84,9 @@ export function CoachScreen() {
   // The chat on screen. No `?c=`: a fresh one (a new one per `?n=`). `?c=` naming the chat on screen keeps it running
   // (a new chat records its id after its first answer); naming another loads it from the Store first.
   const [shown, setShown] = useState<{ id: string; messages: UIMessage[] } | undefined>(c ? undefined : { id: fresh, messages: seed });
-  if (!c && shown?.id !== fresh) setShown({ id: fresh, messages: seed });
+  useEffect(() => {
+    if (!c && shown?.id !== fresh) setShown({ id: fresh, messages: seed });
+  }, [c, fresh, seed, shown?.id]);
   const loading = !!c && shown?.id !== c;
   useEffect(() => {
     if (!loading || !c) return;

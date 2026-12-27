@@ -49,7 +49,19 @@ function Slide({ active, onHeight, children, label }: { active: boolean; onHeigh
 /** `{ day, keys }`: the cards dismissed on `day`. */
 const DISMISSED_KEY = "pulse.home.insights.dismissed";
 
-export function HomeInsight({ day, items: all, className }: { day: string; items: HomeInsightItem[]; className?: string }) {
+export function HomeInsight({
+  day,
+  items: all,
+  nutritionContext,
+  isToday = true,
+  className,
+}: {
+  day: string;
+  items: HomeInsightItem[];
+  nutritionContext?: string | null;
+  isToday?: boolean;
+  className?: string;
+}) {
   const { t } = useTranslation("home");
   const [dismissed, setDismissed] = useState<string[] | null>(null);
   const [heights, setHeights] = useState<number[]>([]);
@@ -73,13 +85,13 @@ export function HomeInsight({ day, items: all, className }: { day: string; items
       setAiItem(null);
       return;
     }
-    void getAiDailyInsight(day, all).then((res) => {
+    void getAiDailyInsight(day, all, nutritionContext, isToday).then((res) => {
       if (live) setAiItem(res);
     });
     return () => {
       live = false;
     };
-  }, [aiEnabled, day, all.length]);
+  }, [aiEnabled, day, all.length, nutritionContext, isToday]);
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(DISMISSED_KEY)

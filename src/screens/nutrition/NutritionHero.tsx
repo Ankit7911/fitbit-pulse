@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import Svg, { Path } from "react-native-svg";
 import { DATA_COLORS, type DataColor } from "@/lib/bands";
 import { ringShare } from "@/lib/charts";
-import { FORMATS } from "@/lib/format";
+import { formatDay, FORMATS } from "@/lib/format";
 import { progressOf } from "@/nutrition/targets";
 import type { NutritionVM } from "@/queries/nutrition";
 import { Card } from "@/ui/Card";
@@ -46,9 +46,10 @@ function MacroRing({ share, color, children }: { share: number | null; color: Da
 }
 
 /** Today: calories against the target on a ring, then the three macros on a card. */
-export function Today({ vm }: { vm: NutritionVM }) {
+export function Today({ vm, day }: { vm: NutritionVM; day?: string }) {
   const { t: tr } = useTranslation("nutrition");
   const { totals: t, targets } = vm;
+  const isToday = !day || day === vm.today;
   const kcal = targets.kcal.value;
   const left = t.kcal === null ? kcal : kcal - t.kcal;
   // The hero slot centres and shrinks its content, so the card takes the page's width (16 px gutters) itself.
@@ -62,7 +63,15 @@ export function Today({ vm }: { vm: NutritionVM }) {
           </View>
         </View>
         <View className="items-center gap-1">
-          <Text className={LABEL}>{t.kcal === null ? tr("today.nothing") : tr("today.soFar")}</Text>
+          <Text className={LABEL}>
+            {t.kcal === null
+              ? isToday
+                ? tr("today.nothing")
+                : "NO FOOD LOGGED"
+              : isToday
+                ? tr("today.soFar")
+                : formatDay(day, { weekday: "short", month: "short", day: "numeric" }).toUpperCase()}
+          </Text>
           <Text className="text-sm font-medium leading-5 text-muted-foreground">{tr("today.ofTarget", { target: grouped(kcal) })}</Text>
           <Text className={cn(CAPTION, "text-center")}>{left > 0 ? tr("today.left", { kcal: grouped(left) }) : left < 0 ? tr("today.over", { kcal: grouped(-left) }) : tr("today.reached")}</Text>
         </View>

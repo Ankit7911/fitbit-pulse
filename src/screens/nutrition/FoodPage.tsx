@@ -15,7 +15,7 @@ import type { ActionResult } from "@/actions/journal";
 import { i18n } from "@/i18n/config";
 import { logFoods, updateFoodEntry, type FoodItemInput } from "@/actions/log";
 import { FORMATS } from "@/lib/format";
-import { wall } from "@/lib/time";
+import { addDays, wall } from "@/lib/time";
 import { parseDay } from "@/lib/url";
 import { estimateFood, MAX_DESCRIPTION, type Confidence, type EstimateInput, type EstimateProblem } from "@/nutrition/estimate";
 import { coachReady, providerLabel } from "@/coach/providers";
@@ -53,9 +53,9 @@ const grouped = (v: number) => FORMATS.grouped(v);
 const gramsText = (v: number) => (Math.round(v * 10) / 10).toString();
 const BODY = "text-sm leading-5 text-muted-foreground";
 
-/** The sheet's href: over Journal's day `d` (today left out), or editing Pulse's entry `edit`. */
-export const foodHref = (o: { d?: string; edit?: string } = {}) => {
-  const q = [o.d && `d=${o.d}`, o.edit && `edit=${o.edit}`].filter(Boolean).join("&");
+/** The sheet's href: over Journal's day `d` (today left out), editing `edit`, or preselecting `meal`. */
+export const foodHref = (o: { d?: string; edit?: string; meal?: Meal | "UNKNOWN" } = {}) => {
+  const q = [o.d && `d=${o.d}`, o.edit && `edit=${o.edit}`, o.meal && o.meal !== "UNKNOWN" && `meal=${o.meal}`].filter(Boolean).join("&");
   return q ? `/food?${q}` : "/food";
 };
 
@@ -189,17 +189,65 @@ function problemCopy(p: Problem, provider: string, photo: boolean): { title: str
 
 export function FoodPage() {
   const { t } = useTranslation("nutrition");
-  const { d, edit: editId } = useLocalSearchParams<{ d?: string; edit?: string }>();
+  const { d, edit: editId, meal: mealParam } = useLocalSearchParams<{ d?: string; edit?: string; meal?: string }>();
   const { custom, ready } = useNutritionTargets();
-  const { data: vm } = useScreen((ctx) => (ready ? getNutrition(ctx, custom).then((v) => ({ v, day: parseDay(d, todayOf(ctx)).d })) : Promise.resolve(null)), ["nutrition", custom, ready, d]);
+  const { data: vm } = useScreen(
+    async (ctx) => {
+      if (!ready) return null;
+      const day = parseDay(d, todayOf(ctx)).d;
+      const [v, prev] = await Promise.all([
+        getNutrition(ctx, custom, day),
+        editId ? Promise.resolve(null) : getNutrition(ctx, custom, addDays(day, -1)).catch(() => null),
+      ]);
+      const allItems = [...v.meals.flatMap((g) => g.items), ...(prev ? prev.meals.flatMap((g) => g.items) : [])];
+      const seen = new Set<string>();
+      const recent: FoodItem[] = [];
+      for (const item of allItems) {
+        const key = item.title.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        recent.push(item);
+        if (recent.length >= 8) break;
+      }
+      return { v, day, recent, prevMeals: prev?.meals ?? [] };
+    },
+    ["nutrition", custom, ready, d, editId],
+  );
   if (!vm) return <TaskPage title={editId ? t("food.titleEdit") : t("food.titleLog")}><View className="h-40" /></TaskPage>;
   const edit = editId ? (vm.v.meals.flatMap((g) => g.items).find((f) => f.id === editId && f.source === "pulse") ?? null) : null;
   const at = edit ? wallOf(edit.ts, vm.v.timeZone) : defaultAt({ day: vm.day, today: vm.v.today, timeZone: vm.v.timeZone });
-  const meal = edit && edit.meal !== "UNKNOWN" ? edit.meal : mealAt(at.slice(11, 16));
-  return <Sheet edit={edit} at={at} meal={meal} timeZone={vm.v.timeZone} today={vm.day === vm.v.today ? { kcal: vm.v.totals.kcal, protein: vm.v.totals.protein } : null} />;
+  const paramMeal = mealParam && MEALS.some(([v]) => v === mealParam) ? (mealParam as Meal) : null;
+  const meal = edit && edit.meal !== "UNKNOWN" ? edit.meal : paramMeal ?? mealAt(at.slice(11, 16));
+  return (
+    <Sheet
+      edit={edit}
+      at={at}
+      meal={meal}
+      timeZone={vm.v.timeZone}
+      today={vm.day === vm.v.today ? { kcal: vm.v.totals.kcal, protein: vm.v.totals.protein } : null}
+      recent={vm.recent}
+      prevMeals={vm.prevMeals}
+    />
+  );
 }
 
-function Sheet({ edit, at: at0, meal: meal0, timeZone, today }: { edit: FoodItem | null; at: string; meal: Meal; timeZone: string; today: { kcal: number | null; protein: number | null } | null }) {
+function Sheet({
+  edit,
+  at: at0,
+  meal: meal0,
+  timeZone,
+  today,
+  recent,
+  prevMeals,
+}: {
+  edit: FoodItem | null;
+  at: string;
+  meal: Meal;
+  timeZone: string;
+  today: { kcal: number | null; protein: number | null } | null;
+  recent: FoodItem[];
+  prevMeals: { meal: Meal | "UNKNOWN"; label: string; kcal: number; items: FoodItem[] }[];
+}) {
   const { t } = useTranslation("nutrition");
   const setup = useCoachSetup();
   const hasKey = coachReady(setup);
@@ -603,6 +651,58 @@ function Sheet({ edit, at: at0, meal: meal0, timeZone, today }: { edit: FoodItem
             <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">{t("food.typeFood")}</Text>
           </Button>
         </Section>
+        {(recent.length > 0 || prevMeals.some((g) => g.meal === meal && g.items.length > 0)) && (
+          <Section title="Quick add">
+            {(() => {
+              const yest = prevMeals.find((g) => g.meal === meal && g.items.length > 0);
+              if (!yest) return null;
+              return (
+                <Button
+                  variant="secondary"
+                  disabled={saving}
+                  onPress={() => {
+                    const items: FoodItemInput[] = yest.items.map((item) => ({
+                      name: item.title,
+                      kcal: item.kcal,
+                      protein: item.protein ?? null,
+                      carbs: item.carbs ?? null,
+                      fat: item.fat ?? null,
+                      fiber: item.fiber ?? null,
+                    }));
+                    void send(() => logFoods(actionCtx(), { meal, via: "manual", at, items }), `Copied ${yest.items.length} item(s) from yesterday`);
+                  }}
+                >
+                  <Text className="text-[13px] font-bold uppercase tracking-[0.1em] text-secondary-foreground">
+                    {`Copy yesterday's ${yest.label} (${grouped(yest.kcal)} kcal)`}
+                  </Text>
+                </Button>
+              );
+            })()}
+            {recent.length > 0 && (
+              <View className="flex-row flex-wrap gap-2">
+                {recent.map((item) => (
+                  <Press
+                    key={item.id}
+                    activeScale={0.97}
+                    onPress={() => {
+                      setForm(foodFormOf(item));
+                      setVia("manual");
+                      setStep("manual");
+                    }}
+                    className="rounded-xl border border-border bg-secondary px-3 py-2"
+                  >
+                    <Text className="text-xs font-semibold text-foreground" numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text className="font-numeric text-[11px] text-muted-foreground">
+                      {`${grouped(item.kcal)} kcal${item.protein ? ` · ${Math.round(item.protein)}g P` : ""}`}
+                    </Text>
+                  </Press>
+                ))}
+              </View>
+            )}
+          </Section>
+        )}
       </View>
     );
   }

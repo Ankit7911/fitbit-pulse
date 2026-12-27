@@ -9,9 +9,11 @@ import { Camera, Pencil, Plus, Sparkles, Trash2, Utensils, type LucideIcon } fro
 import { i18n } from "@/i18n/config";
 import { deleteLogEntry, setFoodSeparate } from "@/actions/log";
 import { DATA_COLORS } from "@/lib/bands";
+import { CALORIE_GOAL_LABELS, isNetOnTarget, useCalorieGoal, type CalorieGoalMode } from "@/lib/calorieGoal";
 import { clock, DAY, formatDay, FORMATS } from "@/lib/format";
 import { stepDay } from "@/lib/url";
 import { TARGET_KEYS, TARGET_LIMITS } from "@/nutrition/targets";
+import { loadDays } from "@/queries/common";
 import { getNutrition, type Averages, type FoodItem, type NutritionVM } from "@/queries/nutrition";
 import { getNutritionImpact, type NutritionImpactVM } from "@/queries/nutritionImpact";
 import { ErrorView } from "@/screens/health/ErrorView";
@@ -135,6 +137,7 @@ const hasBalance = (vm: NutritionVM) => vm.balance.kcalIn.value !== null || vm.b
 /** Calories in vs. out: detailed 3-tile breakdown, burn split, 7-day visual chart, and daily history rows. */
 function Balance({ vm }: { vm: NutritionVM }) {
   const { t } = useTranslation("nutrition");
+  const [goalMode, setGoalMode] = useCalorieGoal();
   const { goal, kcalIn, kcalOut, activeKcal, restingKcal, net, avgNet7, days } = vm.balance;
   const calIn = kcalIn.value;
   const calOut = kcalOut.value;
@@ -145,8 +148,16 @@ function Balance({ vm }: { vm: NutritionVM }) {
     { key: "out", label: t("balance.out"), bg: "bg-foreground/30" },
   ];
   const weeklyKg = avgNet7 !== null ? Math.abs((avgNet7 * 7) / 7700).toFixed(2) : null;
+  const netOnTarget = isNetOnTarget(net, goalMode);
+  const avgOnTarget = isNetOnTarget(avgNet7, goalMode);
   return (
     <View className="gap-4">
+      <Segmented
+        label="Calorie goal"
+        value={goalMode}
+        onChange={(v) => setGoalMode(v as CalorieGoalMode)}
+        options={(["cut", "maintain", "gain"] as const).map((m) => ({ value: m, label: CALORIE_GOAL_LABELS[m] }))}
+      />
       <View className="flex-row gap-2">
         <View className="flex-1 items-center rounded-xl bg-inset py-2.5">
           <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Consumed</Text>
@@ -166,7 +177,7 @@ function Balance({ vm }: { vm: NutritionVM }) {
           <Text className="text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
             {net === null ? "Net" : net <= 0 ? "Deficit" : "Surplus"}
           </Text>
-          <Text className={cn("mt-0.5 font-numeric text-base font-bold tabular-nums", net === null ? "text-foreground" : net <= 0 ? "text-optimal-text" : "text-warning-text")}>
+          <Text className={cn("mt-0.5 font-numeric text-base font-bold tabular-nums", net === null ? "text-foreground" : netOnTarget ? "text-optimal-text" : "text-warning-text")}>
             {net !== null ? `${grouped(Math.abs(net))}` : "—"}
           </Text>
           <Text className="text-[10px] text-muted-foreground">kcal</Text>
@@ -197,7 +208,7 @@ function Balance({ vm }: { vm: NutritionVM }) {
         {avgNet7 !== null && (
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-medium text-muted-foreground">7-day avg net</Text>
-            <Text className={cn("font-numeric text-xs font-semibold tabular-nums", avgNet7 <= 0 ? "text-optimal-text" : "text-warning-text")}>
+            <Text className={cn("font-numeric text-xs font-semibold tabular-nums", avgOnTarget ? "text-optimal-text" : "text-warning-text")}>
               {avgNet7 <= 0 ? `-${grouped(Math.abs(avgNet7))}` : `+${grouped(avgNet7)}`} kcal/day (~{weeklyKg} kg/wk)
             </Text>
           </View>
@@ -219,6 +230,7 @@ function Balance({ vm }: { vm: NutritionVM }) {
           <Text className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted-foreground">7-Day History</Text>
           {[...days].reverse().map((d) => {
             if (d.kcalIn === null && d.kcalOut === null) return null;
+            const dayOnTarget = isNetOnTarget(d.net, goalMode);
             return (
               <View key={d.day} className="flex-row items-center justify-between py-1">
                 <Text className="w-20 text-xs font-medium text-foreground">{formatDay(d.day, { weekday: "short", day: "numeric" })}</Text>
@@ -228,7 +240,7 @@ function Balance({ vm }: { vm: NutritionVM }) {
                 <Text
                   className={cn(
                     "w-20 text-right font-numeric text-xs font-semibold tabular-nums",
-                    d.net === null ? "text-muted-foreground" : d.net <= 0 ? "text-optimal-text" : "text-warning-text",
+                    d.net === null ? "text-muted-foreground" : dayOnTarget ? "text-optimal-text" : "text-warning-text",
                   )}
                 >
                   {d.net === null ? "—" : d.net <= 0 ? `-${grouped(Math.abs(d.net))}` : `+${grouped(d.net)}`}
@@ -281,13 +293,15 @@ export function NutritionScreen() {
   const { data: screenData, error, reload } = useScreen(
     async (ctx) => {
       if (!ready) return null;
-      const [vm, impact] = await Promise.all([getNutrition(ctx, custom, d), getNutritionImpact(ctx)]);
-      return { vm, impact };
+      const [vm, impact, rows] = await Promise.all([getNutrition(ctx, custom, d), getNutritionImpact(ctx), loadDays(ctx, d, d)]);
+      const water = rows.get(d)?.extra.water ?? null;
+      return { vm, impact, water };
     },
     ["nutrition", d, custom, ready],
   );
   const vm = screenData?.vm;
   const impact: NutritionImpactVM | undefined = screenData?.impact;
+  const water = screenData?.water ?? null;
   const [remove, setRemove] = useState<FoodItem | null>(null);
   const [removing, setRemoving] = useState(false);
 
@@ -315,6 +329,11 @@ export function NutritionScreen() {
     dataChanged();
   };
 
+  const dayParam = d === today ? undefined : d;
+  const waterPct = water !== null ? Math.min(100, Math.round((water / 2500) * 100)) : 0;
+  const fiberVal = vm.totals.fiber;
+  const fiberPct = fiberVal !== null ? Math.min(100, Math.round((fiberVal / 30) * 100)) : 0;
+
   return (
     <>
       <DetailShell
@@ -322,10 +341,10 @@ export function NutritionScreen() {
         dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
         onSwipe={onSwipe}
         info={{ title: t("info.title"), body: t("info.body") }}
-        hero={<Today vm={vm} />}
+        hero={<Today vm={vm} day={d} />}
         primary={
           <View className="gap-6">
-            <Button onPress={() => push(foodHref())}>
+            <Button onPress={() => push(foodHref({ d: dayParam }))}>
               <Icon icon={Plus} size={18} tone="primary-foreground" />
               <Text className="text-[15px] font-bold uppercase tracking-[0.1em] text-primary-foreground">{t("screen.addFood")}</Text>
             </Button>
@@ -335,7 +354,14 @@ export function NutritionScreen() {
               ) : (
                 <View className="gap-3">
                   {vm.meals.map((g) => (
-                    <SectionShell key={g.meal} variant="card" title={g.label} info={false} aside={`${grouped(g.kcal)} kcal`}>
+                    <SectionShell
+                      key={g.meal}
+                      variant="card"
+                      title={g.label}
+                      info={false}
+                      aside={`${grouped(g.kcal)} kcal`}
+                      action={{ label: "+ Add", href: foodHref({ d: dayParam, meal: g.meal }) }}
+                    >
                       {g.items.map((f, i) => (
                         <View key={f.id} className={i > 0 ? "border-t border-border" : undefined}>
                           <FoodRow f={f} timeZone={vm.timeZone} onDelete={() => setRemove(f)} onSeparate={(on) => void separate(f, on)} />
@@ -353,6 +379,37 @@ export function NutritionScreen() {
                   )}
                 </View>
               )}
+            </SectionShell>
+            <SectionShell
+              variant="card"
+              title="Hydration & Fiber"
+              info={false}
+              action={{ label: "+ Water", href: dayParam ? `/log?kind=water&d=${dayParam}` : "/log?kind=water" }}
+            >
+              <View className="gap-3">
+                <View className="gap-1">
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-xs font-medium text-muted-foreground">Water</Text>
+                    <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">
+                      {water !== null ? `${grouped(water)} / 2,500 ml` : "0 / 2,500 ml"}
+                    </Text>
+                  </View>
+                  <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                    <View className="h-full rounded-full bg-brand" style={{ width: `${waterPct}%` }} />
+                  </View>
+                </View>
+                <View className="gap-1">
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-xs font-medium text-muted-foreground">Fiber</Text>
+                    <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">
+                      {fiberVal !== null ? `${grams(fiberVal)} / 30 g` : "0 / 30 g"}
+                    </Text>
+                  </View>
+                  <View className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                    <View className="h-full rounded-full bg-optimal" style={{ width: `${fiberPct}%` }} />
+                  </View>
+                </View>
+              </View>
             </SectionShell>
           </View>
         }

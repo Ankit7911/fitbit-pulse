@@ -228,13 +228,13 @@ function EnergyCard({ level }: { level: number }) {
 /** The way to Nutrition (spec §7.22): today's calories and protein eaten. */
 function NutritionCard({ food }: { food?: Food }) {
   const { t } = useTranslation("health");
-  const has = !!food && (food.kcal !== null || food.protein !== null);
+  const has = !!food && (food.kcal !== null || food.protein !== null || food.carbs !== null || food.fat !== null);
   return (
-    <SectionShell variant="card" title={t("title.nutrition")} info={false} href="/nutrition">
+    <SectionShell variant="card" title={t("title.nutrition")} info={false} href="/nutrition" action={{ label: "+ Log", href: "/food" }}>
       {!food ? (
         <SkeletonText lh={40} fs={36} className="w-[120px]" />
       ) : has ? (
-        <View className="flex-row gap-6">
+        <View className="flex-row flex-wrap gap-5">
           {food.kcal !== null && (
             <View className="gap-1">
               <Text className={LABEL}>{metricLabel("calories_in")}</Text>
@@ -247,6 +247,18 @@ function NutritionCard({ food }: { food?: Food }) {
               <ValueUnit value={formatValue("int", food.protein)} unit="g" className={TILE} />
             </View>
           )}
+          {food.carbs !== null && (
+            <View className="gap-1">
+              <Text className={LABEL}>{metricLabel("carbs")}</Text>
+              <ValueUnit value={formatValue("int", food.carbs)} unit="g" className={TILE} />
+            </View>
+          )}
+          {food.fat !== null && (
+            <View className="gap-1">
+              <Text className={LABEL}>{metricLabel("fat")}</Text>
+              <ValueUnit value={formatValue("int", food.fat)} unit="g" className={TILE} />
+            </View>
+          )}
         </View>
       ) : (
         <Text className={EMPTY}>{i18n.t("nutrition:today.nothing")}</Text>
@@ -255,14 +267,19 @@ function NutritionCard({ food }: { food?: Food }) {
   );
 }
 
-type Food = { kcal: number | null; protein: number | null };
+type Food = { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
 
 /** The Health tab's query and key; Home prefetches them. */
 export const healthQuery = async (ctx: QueryCtx) => {
   const today = todayOf(ctx);
   const [vm, bp, rows, series] = await Promise.all([getHealthHub(ctx), getBloodPressureSummary(today, ctx), loadDays(ctx, today, today), loadSeries(ctx, today, "energy_bank")]);
   const row = rows.get(today);
-  const food: Food = { kcal: row?.extra.calories_in ?? null, protein: row?.extra.protein ?? null };
+  const food: Food = {
+    kcal: row?.extra.calories_in ?? null,
+    protein: row?.extra.protein ?? null,
+    carbs: row?.extra.carbs ?? null,
+    fat: row?.extra.fat ?? null,
+  };
   return {
     vm,
     now: ctx.now * 1000,
@@ -299,7 +316,7 @@ export function HealthScreen() {
         </SectionShell>
         {/* No band reading ever: nothing to show, so no card. */}
         {vm.heartRate && (
-          <SectionShell variant="card" title={t("title.heartRate")} info={cardInfo("Heart rate")} href="/health/monitor">
+          <SectionShell variant="card" title={t("title.heartRate")} info={cardInfo("Heart rate")} href="/health/heart-rate">
             <HeartRate hr={vm.heartRate} now={now} />
           </SectionShell>
         )}

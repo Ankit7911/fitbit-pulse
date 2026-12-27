@@ -59,7 +59,9 @@ function Bar({ state, navigation, current: shown }: TabBarProps & { current: num
   // The tapped tab lights up (lens, icon, label) in its own small render; the tab's screen renders a frame later. One
   // render for both would hold the feedback until the whole screen had rendered.
   const [tapped, setTapped] = useState<number | null>(null);
-  if (tapped !== null && tapped === shown) setTapped(null);
+  useEffect(() => {
+    if (tapped !== null && tapped === shown) setTapped(null);
+  }, [tapped, shown]);
   // The tab under a finger sliding along the bar: the lens follows it, and letting go opens it.
   const [dragged, setDragged] = useState<number | null>(null);
   const current = dragged ?? tapped ?? shown;

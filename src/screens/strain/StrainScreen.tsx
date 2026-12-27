@@ -4,6 +4,11 @@ import { View } from "react-native"
 import { useTranslation } from "react-i18next"
 import { useLocalSearchParams } from "expo-router"
 import { Activity, Flame } from "lucide-react-native"
+import { coachReady } from "@/coach/providers"
+import { useCoachSetup } from "@/coach/session"
+import { EcgMark } from "@/ui/brand"
+import { push } from "@/ui/navigate"
+import { Press } from "@/ui/Press"
 import { cardInfo } from "@/ui/shells/cardInfo"
 import { DAY, formatDay, formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
@@ -67,6 +72,7 @@ export function StrainScreen() {
   const { d: raw } = useLocalSearchParams<{ d?: string }>()
   const [, setDay] = useSelectedDay()
   const { firstDay } = useShellCalendar()
+  const coach = coachReady(useCoachSetup())
   const { data, error, reload } = useScreen(strainQuery(raw), strainKey(raw))
 
   if (!data) return error ? <ScreenError title={tr("screen.title")} retry={reload} /> : <StrainSkeleton />
@@ -80,54 +86,71 @@ export function StrainScreen() {
   const dial = <ScoreDial variant="strain" size="lg" value={s.value} reason={s.reason} target={t ? [t.low, t.high] : null} extraTags={vm.soFar && s.value !== null ? ["so_far"] : undefined} />
 
   return (
-    <DetailShell
-      title={tr("screen.title")}
-      bodySkeleton={<BodySkeleton />}
-      info={STRAIN_INFO}
-      dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
-      onSwipe={onSwipe}
-      notch
-      share={s.value !== null && <ShareButton title={tr("screen.title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
-      hero={dial}
-      summary={
-        <Card className="gap-0 px-4 py-1">
-          <Divided>
-            <TargetRow vm={vm} />
-            {vm.summary.map((k) => (
-              <KeyStatRow key={k.key} variant="row" {...statProps(k, { d, today })} />
-            ))}
-          </Divided>
-          <TodayVsLegend period={tr("screen.prior30")} />
-        </Card>
-      }
-      insight={vm.coach ? <InsightCard body={vm.coach} action={{ label: tr("screen.exploreInsights"), href: trendHref("strain", { d, today }) }} /> : null}
-      // The day's goals and the weekly plan lead, as halo's Activity tab has them (spec §11).
-      primary={<GoalsCard day={d} isToday={vm.isToday} />}
-      secondary={[
-        <WeeklyPlanCard key="plan" day={d} />,
-        <TrainingSection key="training" d={d} timeZone={timeZone} />,
-        <SectionShell key="hr" variant="card" title={tr("screen.heartRate")} info={infoFor("Heart rate", tr("screen.heartRate"))} action={{ label: tr("screen.explore"), href: chartHref({ metric: "strain", r: "day", d }) }}>
-          <IntradayHrChart data={hrSeries(vm.hr, vm.maxHr)} />
-        </SectionShell>,
-        <SectionShell key="zones" variant="card" title={tr("screen.timeInZones")} info={withNote(infoFor("Time in zones", tr("screen.timeInZones")), vm.zoneNote)}>
-          <ZoneBars variant="rows" data={dayZones(vm.zones)} emptyCopy={vm.isToday ? tr("screen.noZonesToday") : tr("screen.noZonesDay")} />
-        </SectionShell>,
-        <SectionShell key="activities" variant="card" title={tr("screen.activities")} info={infoFor("Activities", tr("screen.activities"))}>
-          {vm.activities.length ? (
-            <View className="gap-1.5">
-              {vm.activities.map((a) => (
-                <ActivityCard key={a.id} name={a.name} kind={a.activityKind} strain={a.strain} start={a.start} end={a.end} distanceKm={a.distanceKm} paceS={a.paceS} href={activityHref(a.id)} timeZone={timeZone} />
+    <View className="flex-1">
+      <DetailShell
+        title={tr("screen.title")}
+        bodySkeleton={<BodySkeleton />}
+        info={STRAIN_INFO}
+        dateSwitcher={{ mode: "day", placement: "header", steppers: true }}
+        onSwipe={onSwipe}
+        notch
+        floatingAction={coach}
+        share={s.value !== null && <ShareButton title={tr("screen.title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
+        hero={dial}
+        summary={
+          <Card className="gap-0 px-4 py-1">
+            <Divided>
+              <TargetRow vm={vm} />
+              {vm.summary.map((k) => (
+                <KeyStatRow key={k.key} variant="row" {...statProps(k, { d, today })} />
               ))}
-            </View>
-          ) : (
-            <EmptyState body={tr("screen.noActivities")} />
-          )}
-          {/* Strain Coach on the band's live heart rate (/workout-live), today only, as halo's activities card. */}
-          {vm.isToday && <CardButtonLink href="/workout-live" icon={Activity} label={tr("screen.liveWorkout")} className="mt-3" />}
-        </SectionShell>,
-      ]}
-      footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
-    />
+            </Divided>
+            <TodayVsLegend period={tr("screen.prior30")} />
+          </Card>
+        }
+        insight={vm.coach ? <InsightCard body={vm.coach} action={{ label: tr("screen.exploreInsights"), href: trendHref("strain", { d, today }) }} /> : null}
+        // The day's goals and the weekly plan lead, as halo's Activity tab has them (spec §11).
+        primary={<GoalsCard day={d} isToday={vm.isToday} />}
+        secondary={[
+          <WeeklyPlanCard key="plan" day={d} />,
+          <TrainingSection key="training" d={d} timeZone={timeZone} />,
+          <SectionShell key="hr" variant="card" title={tr("screen.heartRate")} info={infoFor("Heart rate", tr("screen.heartRate"))} action={{ label: tr("screen.explore"), href: chartHref({ metric: "strain", r: "day", d }) }}>
+            <IntradayHrChart data={hrSeries(vm.hr, vm.maxHr)} />
+          </SectionShell>,
+          <SectionShell key="zones" variant="card" title={tr("screen.timeInZones")} info={withNote(infoFor("Time in zones", tr("screen.timeInZones")), vm.zoneNote)}>
+            <ZoneBars variant="rows" data={dayZones(vm.zones)} emptyCopy={vm.isToday ? tr("screen.noZonesToday") : tr("screen.noZonesDay")} />
+          </SectionShell>,
+          <SectionShell key="activities" variant="card" title={tr("screen.activities")} info={infoFor("Activities", tr("screen.activities"))}>
+            {vm.activities.length ? (
+              <View className="gap-1.5">
+                {vm.activities.map((a) => (
+                  <ActivityCard key={a.id} name={a.name} kind={a.activityKind} strain={a.strain} start={a.start} end={a.end} distanceKm={a.distanceKm} paceS={a.paceS} href={activityHref(a.id)} timeZone={timeZone} />
+                ))}
+              </View>
+            ) : (
+              <EmptyState body={tr("screen.noActivities")} />
+            )}
+            {/* Strain Coach on the band's live heart rate (/workout-live), today only, as halo's activities card. */}
+            {vm.isToday && <CardButtonLink href="/workout-live" icon={Activity} label={tr("screen.liveWorkout")} className="mt-3" />}
+          </SectionShell>,
+        ]}
+        footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
+      />
+      {coach && (
+        <View pointerEvents="box-none" className="absolute inset-x-4 bottom-6 items-end">
+          <Press
+            accessibilityRole="button"
+            accessibilityLabel="Ask Coach about strain"
+            activeScale={0.96}
+            onPress={() => push(`/coach?q=${encodeURIComponent(`How is my strain (${s.value !== null ? formatLogStrain(s.value) : "today"}) looking for ${d}?`)}`)}
+            className="flex-row items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2.5 shadow-sm"
+          >
+            <EcgMark height={12} tone="foreground" />
+            <Text className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">Ask Coach</Text>
+          </Press>
+        </View>
+      )}
+    </View>
   )
 }
 

@@ -27,6 +27,7 @@ import { ActionLink, SectionShell } from "@/ui/shells/SectionShell";
 import { useShellCalendar } from "@/ui/shells/ShellStatus";
 import { Text } from "@/ui/Text";
 import { SLEEP_INFO, TONIGHT_INFO } from "../_lib/info";
+import { ScreenError } from "../ScreenError";
 import { useScreen } from "../useScreen";
 import { cardInfoFor } from "./cardInfoFor";
 import { HoursVsNeed, SleepConsistency, SleepEfficiency } from "./SleepCards";
@@ -86,9 +87,10 @@ export const sleepKey = (d: string) => ["sleep", d] as const;
 export function SleepScreen() {
   const [d] = useSelectedDay();
   const { timeZone } = useShellCalendar();
-  const { data } = useScreen(sleepQuery(d), sleepKey(d));
+  const { data, error, reload } = useScreen(sleepQuery(d), sleepKey(d));
   // The web shows its skeleton on every navigation: another day's data is not this day's.
   const shown = data?.vm.day === d && timeZone ? data : undefined;
+  if (error && !shown) return <ScreenError error={error} retry={async () => { reload(); }} />;
   return shown && timeZone ? <Sleep vm={shown.vm} weekly={shown.weekly} timeZone={timeZone} /> : <SleepSkeleton />;
 }
 
