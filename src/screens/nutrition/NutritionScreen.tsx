@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Camera, Pencil, Plus, Sparkles, Trash2, Utensils, type LucideIcon } from "lucide-react-native";
+import { Camera, Pencil, Plus, Sparkles, Star, Trash2, Utensils, type LucideIcon } from "lucide-react-native";
 import { i18n } from "@/i18n/config";
 import { deleteLogEntry, setFoodSeparate } from "@/actions/log";
 import { DATA_COLORS } from "@/lib/bands";
@@ -13,6 +13,7 @@ import { CALORIE_GOAL_LABELS, isNetOnTarget, useCalorieGoal, type CalorieGoalMod
 import { clock, DAY, formatDay, FORMATS } from "@/lib/format";
 import { addDays } from "@/lib/time";
 import { stepDay } from "@/lib/url";
+import { mealKey, toggleStarMeal, useStarredMeals } from "@/nutrition/favorites";
 import { TARGET_KEYS, TARGET_LIMITS } from "@/nutrition/targets";
 import { loadDays, type QueryCtx } from "@/queries/common";
 import { getNutrition, type Averages, type FoodItem, type NutritionVM } from "@/queries/nutrition";
@@ -27,6 +28,7 @@ import { Button } from "@/ui/Button";
 import { CalorieBalanceChart, ZONE_TOKEN } from "@/ui/charts/CalorieBalanceChart";
 import { ColumnChart } from "@/ui/charts/ColumnChart";
 import { cn } from "@/ui/cn";
+import { haptic } from "@/ui/haptics";
 import { Icon } from "@/ui/Icon";
 import { KeyStatRow } from "@/ui/metrics/KeyStatRow";
 import { CAPTION } from "@/ui/metrics/primitives";
@@ -34,6 +36,7 @@ import { Press } from "@/ui/Press";
 import { Segmented } from "@/ui/Segmented";
 import { useSelectedDay } from "@/ui/shells/DateSwitcher";
 import { DetailShell } from "@/ui/shells/DetailShell";
+import { useTheme } from "@/ui/theme";
 import { EmptyState } from "@/ui/shells/EmptyState";
 import { ScrollAnchor } from "@/ui/shells/ScreenScroll";
 import { SectionShell } from "@/ui/shells/SectionShell";
@@ -67,6 +70,11 @@ const numbersOf = (f: FoodItem) =>
 /** One food: how it was logged, name and portion, numbers, time and source; edit and delete for Pulse's own. */
 function FoodRow({ f, timeZone, onDelete, onSeparate }: { f: FoodItem; timeZone: string; onDelete: () => void; onSeparate: (on: boolean) => void }) {
   const { t: tr } = useTranslation("nutrition");
+  const { c } = useTheme();
+  const starredList = useStarredMeals();
+  const isStarred = starredList.some(
+    (s) => mealKey(s) === mealKey({ name: f.title, portion: f.portion ?? undefined, kcal: f.kcal }),
+  );
   const mine = f.source === "pulse";
   const from = !mine ? tr("row.fitbit") : f.duplicateOf ? tr("row.duplicate") : f.separate ? tr("row.separate") : f.via === "photo" ? tr("row.photo") : f.via === "text" ? tr("row.description") : null;
   const time = clock(f.ts * 1000, timeZone);
@@ -85,16 +93,39 @@ function FoodRow({ f, timeZone, onDelete, onSeparate }: { f: FoodItem; timeZone:
         {!!f.duplicateOf && <RowLink label={tr("row.countToo")} onPress={() => onSeparate(true)} />}
         {f.separate && !f.duplicateOf && <RowLink label={tr("row.undo")} onPress={() => onSeparate(false)} />}
       </View>
-      {mine && (
-        <View className="flex-row">
-          <Press activeBg="bg-fill-hover" accessibilityRole="button" accessibilityLabel={tr("row.edit", { title: f.title })} onPress={() => push(foodHref({ edit: f.id }))} className="size-11 items-center justify-center rounded-full">
-            <Icon icon={Pencil} size={17} tone="muted-foreground" />
-          </Press>
-          <Press activeBg="bg-fill-hover" accessibilityRole="button" accessibilityLabel={tr("row.delete", { title: f.title })} onPress={onDelete} className="size-11 items-center justify-center rounded-full">
-            <Icon icon={Trash2} size={17} tone="muted-foreground" />
-          </Press>
-        </View>
-      )}
+      <View className="flex-row">
+        <Press
+          activeBg="bg-fill-hover"
+          accessibilityRole="button"
+          accessibilityLabel={isStarred ? `Unstar ${f.title}` : `Star ${f.title}`}
+          onPress={() => {
+            haptic.select();
+            void toggleStarMeal({
+              name: f.title,
+              portion: f.portion ?? undefined,
+              kcal: f.kcal,
+              protein: f.protein ?? null,
+              carbs: f.carbs ?? null,
+              fat: f.fat ?? null,
+              fiber: f.fiber ?? null,
+              meal: f.meal && f.meal !== "UNKNOWN" ? f.meal : undefined,
+            });
+          }}
+          className="size-11 items-center justify-center rounded-full"
+        >
+          <Star size={17} color={isStarred ? c.warning : c["muted-foreground"]} fill={isStarred ? c.warning : "none"} strokeWidth={1.85} />
+        </Press>
+        {mine && (
+          <>
+            <Press activeBg="bg-fill-hover" accessibilityRole="button" accessibilityLabel={tr("row.edit", { title: f.title })} onPress={() => push(foodHref({ edit: f.id }))} className="size-11 items-center justify-center rounded-full">
+              <Icon icon={Pencil} size={17} tone="muted-foreground" />
+            </Press>
+            <Press activeBg="bg-fill-hover" accessibilityRole="button" accessibilityLabel={tr("row.delete", { title: f.title })} onPress={onDelete} className="size-11 items-center justify-center rounded-full">
+              <Icon icon={Trash2} size={17} tone="muted-foreground" />
+            </Press>
+          </>
+        )}
+      </View>
     </View>
   );
 }

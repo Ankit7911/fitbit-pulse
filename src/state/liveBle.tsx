@@ -4,9 +4,12 @@
 //
 // Display-only: nothing here writes to SQLite. Health Connect stays the scoring source (no double counting).
 import * as React from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { liveBle, type BlePermission, type BleSnapshot, type LiveSample } from "@/health/ble";
 import { rmssd as rmssdOf, RR_WINDOW_MS, since, stampRr, TRACE_MS, type RrBeat } from "@/health/bleHr";
 import { clearLiveHr, hasWidgets, publishLiveHr, widgetsAvailable } from "../../modules/pulse-widgets";
+
+const BLE_HISTORY_KEY = "pulse.liveBle.history.v1";
 
 export type { BleDevice, BlePermission, BleRadio, BleSnapshot, FoundDevice, LiveStatus } from "@/health/ble";
 
@@ -73,8 +76,22 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
   const raw = React.useRef(emptyRaw());
 
   React.useEffect(() => {
+    let live = true;
+    void AsyncStorage.getItem(BLE_HISTORY_KEY)
+      .then((s) => {
+        if (!live || !s) return;
+        const parsed = JSON.parse(s) as { t: number; bpm: number }[];
+        if (!Array.isArray(parsed)) return;
+        const valid = since(parsed, Date.now() - TRACE_MS);
+        if (valid.length && !raw.current.history.length) {
+          raw.current.history = valid;
+          setData((prev) => ({ ...prev, history: valid }));
+        }
+      })
+      .catch(() => {});
     let timer: ReturnType<typeof setTimeout> | null = null;
     let flushedAt = 0;
+    let lastHistorySave = 0;
     const flush = () => {
       timer = null;
       flushedAt = Date.now();
@@ -83,6 +100,10 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
       r.beats = since(r.beats, flushedAt - RR_WINDOW_MS);
       const rrMs = r.beats.map((b) => b.rr);
       setData({ bpm: r.bpm, rrMs, rmssd: rmssdOf(rrMs), lastBeatAt: r.lastBeatAt, history: r.history.slice(), contact: r.contact });
+      if (r.history.length && flushedAt - lastHistorySave >= 8000) {
+        lastHistorySave = flushedAt;
+        void AsyncStorage.setItem(BLE_HISTORY_KEY, JSON.stringify(r.history)).catch(() => {});
+      }
     };
     // A link that ended (idle, off, scanning for another band) leaves nothing to show; "lost" keeps the last trace on
     // screen while it reconnects, "connecting" keeps it for a band coming straight back.
@@ -118,6 +139,7 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
       timer ??= setTimeout(flush, Math.max(0, FLUSH_MS - (Date.now() - flushedAt)));
     });
     return () => {
+      live = false;
       off();
       offStatus();
       if (timer) clearTimeout(timer);

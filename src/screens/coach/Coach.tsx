@@ -8,7 +8,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-spe
 import { useChat } from "@ai-sdk/react";
 import type { CoachActivity } from "@/coach/activity";
 import type { UIMessage } from "ai";
-import { Activity, ArrowUp, Camera, Check, ChevronRight, Dumbbell, Mic, Moon, NotebookPen, Pencil, Plus, RefreshCw, RotateCcw, Share2, Square, X, type LucideIcon } from "lucide-react-native";
+import { Activity, ArrowUp, Camera, Check, ChevronRight, Dumbbell, Mic, Moon, NotebookPen, Pencil, Plus, RefreshCw, RotateCcw, Share2, Square, Star, X, type LucideIcon } from "lucide-react-native";
 import type { CoachSuggestion as CoreSuggestion } from "@/core/algorithms/coachSuggestions";
 import { plainText } from "@/coach/chats";
 import { failureText } from "@/coach/failure";
@@ -17,6 +17,7 @@ import { deviceModel, deviceTransport, useLastCaptured } from "@/coach/session";
 import { clearCaptured, forgetMemories } from "@/coach/storage";
 import { commitMoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
 import { estimateFood, type FoodEstimate } from "@/nutrition/estimate";
+import { mealKey, toggleStarMeal, useStarredMeals, type StarredMeal } from "@/nutrition/favorites";
 import { takeMealPhoto } from "@/nutrition/photo";
 import { logFoods } from "@/actions/log";
 import type { Meal } from "@/queries/log";
@@ -272,6 +273,8 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
   const [editFat, setEditFat] = useState("");
   const [estimatingFood, setEstimatingFood] = useState(false);
   const [showLogMenu, setShowLogMenu] = useState(false);
+  const [showStarred, setShowStarred] = useState(false);
+  const starredMeals = useStarredMeals();
   const [pendingPhoto, setPendingPhoto] = useState<{ base64: string; mediaType: string } | null>(null);
   const [photoCaption, setPhotoCaption] = useState("");
   const [listening, setListening] = useState(false);
@@ -406,6 +409,36 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     const ctx = actionCtx();
     void checkPostMealNutritionNudge(ctx.store, ctx.timeZone);
     toast.success(`Logged ${totalKcal} kcal (${items.map((i) => i.name).join(", ")})`);
+  };
+
+  const quickLogStarred = async (s: StarredMeal) => {
+    haptic.tap();
+    const meal = s.meal ?? defaultMeal();
+    const r = await logFoods(actionCtx(), {
+      meal,
+      via: "manual",
+      items: [
+        {
+          name: s.name,
+          portion: s.portion,
+          kcal: s.kcal,
+          protein: s.protein,
+          carbs: s.carbs,
+          fat: s.fat,
+          fiber: s.fiber,
+        },
+      ],
+    }).catch(() => ({ ok: false as const }));
+    if (!r.ok) {
+      toast.error("Could not log starred meal.");
+      return;
+    }
+    setShowStarred(false);
+    setShowLogMenu(false);
+    dataChanged();
+    const ctx = actionCtx();
+    void checkPostMealNutritionNudge(ctx.store, ctx.timeZone);
+    toast.success(`Logged ${Math.round(s.kcal)} kcal (${s.name})`);
   };
 
   const send = (text: string) => {
@@ -637,6 +670,38 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
               <Press
                 activeScale={0.96}
                 accessibilityRole="button"
+                accessibilityLabel="Star this meal"
+                onPress={() => {
+                  haptic.select();
+                  const name = editName.trim() || pendingFood.label;
+                  const kcal = Math.round(Number(editKcal) || pendingFood.estimate?.totals.kcal || 0);
+                  const protein = Number.isFinite(Number(editProtein)) ? Number(editProtein) : pendingFood.estimate?.totals.protein ?? null;
+                  const carbs = Number.isFinite(Number(editCarbs)) ? Number(editCarbs) : pendingFood.estimate?.totals.carbs ?? null;
+                  const fat = Number.isFinite(Number(editFat)) ? Number(editFat) : pendingFood.estimate?.totals.fat ?? null;
+                  void toggleStarMeal({
+                    name,
+                    portion: pendingFood.portion,
+                    kcal,
+                    protein,
+                    carbs,
+                    fat,
+                    meal: pendingFood.meal,
+                  }).then(({ starred }) => {
+                    toast.success(starred ? `Starred ${name}` : `Removed ${name} from starred`);
+                  });
+                }}
+                className="items-center justify-center rounded-xl bg-secondary px-3 py-2.5"
+              >
+                {(() => {
+                  const name = editName.trim() || pendingFood.label;
+                  const kcal = Math.round(Number(editKcal) || pendingFood.estimate?.totals.kcal || 0);
+                  const isStarred = starredMeals.some((s) => mealKey(s) === mealKey({ name, portion: pendingFood.portion, kcal }));
+                  return <Star size={15} color={isStarred ? c.warning : c["secondary-foreground"]} fill={isStarred ? c.warning : "none"} strokeWidth={1.9} />;
+                })()}
+              </Press>
+              <Press
+                activeScale={0.96}
+                accessibilityRole="button"
                 accessibilityLabel="Edit food details"
                 onPress={() => {
                   haptic.select();
@@ -710,10 +775,48 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
             </Press>
           </View>
         )}
+        {showStarred && (
+          <Animated.View entering={FadeIn.duration(DURATION.fast)} className="mb-2 gap-2 rounded-2xl border border-border bg-card p-3">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center gap-1.5">
+                <Star size={14} color={c.warning} fill={c.warning} />
+                <Text className="text-xs font-bold uppercase tracking-[0.06em] text-foreground">Starred Meals</Text>
+              </View>
+              <Press activeScale={0.9} accessibilityRole="button" accessibilityLabel="Close starred meals" onPress={() => setShowStarred(false)} className="p-1">
+                <Icon icon={X} size={15} tone="muted-foreground" />
+              </Press>
+            </View>
+            {starredMeals.length === 0 ? (
+              <Text className="text-xs text-muted-foreground">No starred meals yet. Tap the star icon on any meal in Nutrition history or chat to save it here.</Text>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {starredMeals.map((s) => (
+                  <Press
+                    key={s.id}
+                    activeScale={0.96}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Quick log ${s.name}`}
+                    onPress={() => void quickLogStarred(s)}
+                    className="max-w-[180px] gap-0.5 rounded-xl border border-border bg-background px-3 py-2"
+                  >
+                    <Text numberOfLines={1} className="text-xs font-semibold text-foreground">{s.name}</Text>
+                    <Text numberOfLines={1} className="font-numeric text-[11px] text-muted-foreground">
+                      {`${Math.round(s.kcal)} kcal${s.protein ? ` · ${Math.round(s.protein)}g P` : ""}`}
+                    </Text>
+                  </Press>
+                ))}
+              </ScrollView>
+            )}
+          </Animated.View>
+        )}
         {showLogMenu && (
           <Animated.View entering={FadeIn.duration(DURATION.fast)} className="mb-2 flex-row gap-2">
+            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.select(); setShowLogMenu(false); setShowStarred((v) => !v); }} className="flex-1 flex-row items-center justify-center gap-1 rounded-xl border border-border bg-card py-2.5">
+              <Star size={12} color={c.warning} fill={c.warning} />
+              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Starred</Text>
+            </Press>
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => void snapMeal()} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Snap Meal</Text>
+              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Snap</Text>
             </Press>
             <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push("/nutrition"); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
               <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Nutrition</Text>

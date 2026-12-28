@@ -144,8 +144,33 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     }
     val progress = metric?.optDouble("progress", Double.NaN) ?: Double.NaN
     if (valid && progress.isFinite() && progress > 0) {
-      stroke.color = dataColor(metric); stroke.strokeWidth = 6.8f * k; stroke.strokeCap = Paint.Cap.BUTT
-      c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
+      val sweep = 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f)
+      val w = 6.8f * k
+      val rOut = r + w / 2f
+      val rIn = r - w / 2f
+      val corner = min(3.5f * k, w * 0.30f)
+      val a0 = -90f
+      val a1 = a0 + sweep
+      val daOut = min(sweep * 0.45f, Math.toDegrees((corner / rOut).toDouble()).toFloat())
+      val daIn = min(sweep * 0.45f, Math.toDegrees((corner / rIn).toDouble()).toFloat())
+      fun px(rad: Float, deg: Float) = cx + rad * kotlin.math.cos(Math.toRadians(deg.toDouble())).toFloat()
+      fun py(rad: Float, deg: Float) = cy + rad * kotlin.math.sin(Math.toRadians(deg.toDouble())).toFloat()
+      val ovalOut = RectF(cx - rOut, cy - rOut, cx + rOut, cy + rOut)
+      val ovalIn = RectF(cx - rIn, cy - rIn, cx + rIn, cy + rIn)
+      val arcP = android.graphics.Path().apply {
+        moveTo(px(rIn + corner, a0), py(rIn + corner, a0))
+        lineTo(px(rOut - corner, a0), py(rOut - corner, a0))
+        quadTo(px(rOut, a0), py(rOut, a0), px(rOut, a0 + daOut), py(rOut, a0 + daOut))
+        arcTo(ovalOut, a0 + daOut, (sweep - 2f * daOut).coerceAtLeast(0f), false)
+        quadTo(px(rOut, a1), py(rOut, a1), px(rOut - corner, a1), py(rOut - corner, a1))
+        lineTo(px(rIn + corner, a1), py(rIn + corner, a1))
+        quadTo(px(rIn, a1), py(rIn, a1), px(rIn, a1 - daIn), py(rIn, a1 - daIn))
+        arcTo(ovalIn, a1 - daIn, -(sweep - 2f * daIn).coerceAtLeast(0f), false)
+        quadTo(px(rIn, a0), py(rIn, a0), px(rIn + corner, a0), py(rIn + corner, a0))
+        close()
+      }
+      val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = dataColor(metric) }
+      c.drawPath(arcP, fillP)
     }
     if (tLow.isFinite()) {
       val tMid = if (tHigh.isFinite()) (tLow + tHigh) / 2.0 else tLow

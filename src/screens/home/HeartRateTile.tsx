@@ -27,6 +27,33 @@ function recentMinutes(samples: { ts: number; bpm: number }[], latestTs: number)
   return minuteMeanHr(samples, end - RECENT_MINUTES * 60, end).map((v) => (v === null ? null : Math.round(v)));
 }
 
+/** Merge recent stored HR (last 5 min, smoothly interpolated) behind live BLE history so the trace never starts empty. */
+function backfillTrace(recent: { ts: number; bpm: number }[], history: { t: number; bpm: number }[]): { t: number; bpm: number }[] {
+  const firstLive = history.length ? history[0].t : Date.now();
+  const minT = firstLive - 120_000;
+  const maxStoredGap = 300_000;
+  const stored = recent
+    .map((s) => ({ t: s.ts * 1000, bpm: s.bpm }))
+    .filter((s) => s.t >= firstLive - maxStoredGap && s.t < firstLive)
+    .sort((a, b) => a.t - b.t);
+  if (!stored.length) return history;
+  const seeded: { t: number; bpm: number }[] = [];
+  const anchors = history.length ? [...stored, history[0]] : stored;
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const a = anchors[i];
+    const b = anchors[i + 1];
+    const dt = b.t - a.t;
+    if (dt <= 0) continue;
+    const steps = Math.min(30, Math.max(1, Math.floor(dt / 4000)));
+    for (let k = 0; k < steps; k++) {
+      const frac = k / steps;
+      const t = Math.round(a.t + dt * frac);
+      if (t >= minT && t < firstLive) seeded.push({ t, bpm: Math.round(a.bpm + (b.bpm - a.bpm) * frac) });
+    }
+  }
+  return [...seeded, ...history];
+}
+
 /** With no reading at all the card is left out; `phoneOnly` (Home's no-band day) leaves it out before the first read too. */
 export function HeartRateTile({ phoneOnly }: { phoneOnly?: boolean }) {
   const { c } = useTheme();
@@ -36,11 +63,13 @@ export function HeartRateTile({ phoneOnly }: { phoneOnly?: boolean }) {
   const streaming = showsLive(live);
   const { latest, recent, updatedAt } = liveHr;
   const values = useMemo(() => (latest ? recentMinutes(recent, latest.ts) : []), [latest, recent]);
+  const traceHistory = useMemo(() => backfillTrace(recent, live.history), [recent, live.history]);
   if (!latest && phoneOnly && !streaming) return null;
 
   let body;
   if (streaming) {
     const lost = live.status !== "live";
+    const showStoredFallback = traceHistory.length < 4 && values.some((v) => v !== null);
     body = (
       <View className="flex-row items-center gap-4">
         <View className="shrink-0 gap-1.5">
@@ -50,8 +79,12 @@ export function HeartRateTile({ phoneOnly }: { phoneOnly?: boolean }) {
           </View>
           <LivePill name={live.device?.name ?? null} lost={lost} />
         </View>
-        <View className="min-w-0 flex-1">
-          <LiveTrace history={live.history} height={56} grid />
+        <View className="min-w-0 flex-1" style={showStoredFallback ? { height: 56 } : undefined}>
+          {showStoredFallback ? (
+            <Sparkline values={values} color={c.strain} caption={t("heartRate.lastMinutes", { minutes: RECENT_MINUTES })} className="flex-1" now grid />
+          ) : (
+            <LiveTrace history={traceHistory} height={56} grid />
+          )}
         </View>
       </View>
     );

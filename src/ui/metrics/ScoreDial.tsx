@@ -188,10 +188,39 @@ export function ScoreDial(props: ScoreDialProps) {
   useEffect(() => {
     fillProgress.value = withTiming(targetShare, { duration: 360, easing: EASE.outExpo });
   }, [targetShare, fillProgress]);
-  const arcLen = (ARC_SWEEP / 360) * 2 * Math.PI * fillR;
-  const animatedFillProps = useAnimatedProps(() => ({
-    strokeDashoffset: arcLen * (1 - fillProgress.value),
-  }));
+  const cornerR = lg ? 3.5 : size === "md" ? 2.5 : 2;
+  const ringW = s.ring;
+  const animatedFillProps = useAnimatedProps(() => {
+    "worklet";
+    const share = fillProgress.value;
+    if (share <= 0.001) return { d: "" };
+    const sweep = ARC_SWEEP * share;
+    const a0 = ARC_FROM;
+    const a1 = a0 + sweep;
+    const rOut = fillR + ringW / 2;
+    const rIn = fillR - ringW / 2;
+    const c = Math.min(cornerR, ringW * 0.35);
+    const toRad = Math.PI / 180;
+    const daOut = Math.min(sweep * 0.45, (c / rOut) * (180 / Math.PI));
+    const daIn = Math.min(sweep * 0.45, (c / rIn) * (180 / Math.PI));
+    const px = (rr: number, deg: number) => rad + rr * Math.sin(deg * toRad);
+    const py = (rr: number, deg: number) => rad - rr * Math.cos(deg * toRad);
+    const largeOut = sweep - 2 * daOut > 180 ? 1 : 0;
+    const largeIn = sweep - 2 * daIn > 180 ? 1 : 0;
+    const d = [
+      `M ${px(rIn + c, a0)} ${py(rIn + c, a0)}`,
+      `L ${px(rOut - c, a0)} ${py(rOut - c, a0)}`,
+      `Q ${px(rOut, a0)} ${py(rOut, a0)} ${px(rOut, a0 + daOut)} ${py(rOut, a0 + daOut)}`,
+      `A ${rOut} ${rOut} 0 ${largeOut} 1 ${px(rOut, a1 - daOut)} ${py(rOut, a1 - daOut)}`,
+      `Q ${px(rOut, a1)} ${py(rOut, a1)} ${px(rOut - c, a1)} ${py(rOut - c, a1)}`,
+      `L ${px(rIn + c, a1)} ${py(rIn + c, a1)}`,
+      `Q ${px(rIn, a1)} ${py(rIn, a1)} ${px(rIn, a1 - daIn)} ${py(rIn, a1 - daIn)}`,
+      `A ${rIn} ${rIn} 0 ${largeIn} 0 ${px(rIn, a0 + daIn)} ${py(rIn, a0 + daIn)}`,
+      `Q ${px(rIn, a0)} ${py(rIn, a0)} ${px(rIn + c, a0)} ${py(rIn + c, a0)}`,
+      "Z",
+    ].join(" ");
+    return { d };
+  });
 
   const ring = (
     <View accessible accessibilityRole="image" accessibilityLabel={aria} importantForAccessibility={href ? "no-hide-descendants" : "yes"} style={{ width: d, height: d }}>
@@ -222,12 +251,7 @@ export function ScoreDial(props: ScoreDialProps) {
             {/* Fill layer: draws above the target band, so the band is covered once strain passes it. */}
             {!loading && !empty && value > 0 && (
               <AnimatedPath
-                d={arcPath(rad, rad, fillR, ARC_FROM, ARC_FROM + ARC_SWEEP)}
-                stroke={css(r.color)}
-                strokeWidth={s.ring}
-                strokeLinecap="butt"
-                fill="none"
-                strokeDasharray={[arcLen, arcLen]}
+                fill={css(r.color)}
                 animatedProps={animatedFillProps}
               />
             )}

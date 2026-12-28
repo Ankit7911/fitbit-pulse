@@ -117,7 +117,7 @@ function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
                 {full && !!s.now && inView(s.now) && <DashedLine x1={tx(s.now)} x2={tx(s.now)} y1={y0} y2={y1} color={c["chart-cursor"]} dash={[4, 4]} />}
                 {a && <DashedLine x1={tx(a.t)} x2={tx(a.t)} y1={y0} y2={y1} color={c["chart-cursor"]} />}
                 {full && top > 0 && <FadeFill path={areaPath(pts, y1, "monotone")} color={css(bandColor(top, BANDS))} y0={y(top)} y1={y1} from={0.22} to={0} />}
-                <StrokePath path={linePath(pts, "monotone")} width={full ? 2 : 1.5} paint={paint} />
+                <StrokePath path={linePath(pts, "monotone")} width={full ? 1.15 : 0.95} paint={paint} />
                 {/* The latest reading: a white dot, as the reference app ends its line (health-01, dashboard-08). */}
                 {latest?.value != null && inView(latest.t) && <Circle cx={tx(latest.t)} cy={y(latest.value)} r={full ? 4 : 3} color={c.foreground} />}
                 {a && a.value !== null && <GlowDot x={tx(a.t)} y={y(a.value)} fill={css(DATA_COLORS[STRESS_COLOR[stressLevel(a.value)]].css)} />}

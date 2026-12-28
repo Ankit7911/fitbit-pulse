@@ -85,7 +85,7 @@ export function HomeHeader({ rings, progress, right, streak }: { rings?: HeaderR
             (past days, whose labels run to "Mon, Sep 28"), the sync text gives way so the pill still fits centred (the web's
             max-[380px] rule, spec §11 M4). */}
         <View className={cn("h-11 flex-row items-center", lt400 ? "gap-1" : "gap-2")}>
-          <View className="min-w-0 flex-1 flex-row items-center">
+          <View className="shrink-0 flex-row items-center">
             {/* The avatar: the photo, initials or outline person glyph (UserAvatar) on a disc of the page ground (its 3 px ring cuts the streak pill where the
                 reference app's does), over the pill's left end (the web's Avatar and Streak). */}
             <Press
@@ -113,9 +113,11 @@ export function HomeHeader({ rings, progress, right, streak }: { rings?: HeaderR
               </View>
             )}
           </View>
-          <DateSwitcher mode="day" narrow />
-          <View className="min-w-0 flex-1 flex-row items-center justify-end overflow-hidden">
-            {/* Search, then the sync status; below 400 px the status drops its text so the date pill stays centred. */}
+          <View className="min-w-0 flex-1 items-center justify-center">
+            <DateSwitcher mode="day" narrow />
+          </View>
+          <View className="shrink-0 flex-row items-center justify-end">
+            {/* Search, then the sync status. */}
             <SearchButton />
             {right ?? <SyncStatus />}
           </View>
