@@ -44,7 +44,7 @@ jobs:
 
       - name: Set release version
         run: |
-          VERSION="1.1.${{ github.run_number }}"
+          VERSION="1.2.${{ github.run_number }}"
           node -e "const fs=require('fs'); for(const f of ['app.json','package.json']){const j=JSON.parse(fs.readFileSync(f,'utf8')); if(j.expo){j.expo.version='$VERSION';}else{j.version='$VERSION';} fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n');}"
           echo "Stamped version: $VERSION"
 
@@ -94,7 +94,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="1.1.${{ github.run_number }}"
+          VERSION="1.2.${{ github.run_number }}"
           TAG="v${VERSION}"
           cp out/fitbit-pulse-arm64.apk "out/pulse-mobile-${VERSION}-arm64.apk"
           NOTES=$(git log -1 --pretty=%B | head -n 5)

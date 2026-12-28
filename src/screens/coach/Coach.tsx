@@ -13,7 +13,7 @@ import type { CoachSuggestion as CoreSuggestion } from "@/core/algorithms/coachS
 import { plainText } from "@/coach/chats";
 import { failureText } from "@/coach/failure";
 import { i18n } from "@/i18n/config";
-import { deviceModel, deviceTransport, useLastCaptured } from "@/coach/session";
+import { deviceModel, deviceTransport, useCoachSetup, useLastCaptured } from "@/coach/session";
 import { clearCaptured, forgetMemories } from "@/coach/storage";
 import { commitMoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
 import { estimateFood, type FoodEstimate } from "@/nutrition/estimate";
@@ -83,14 +83,15 @@ function Caption({ live, children }: { live?: boolean; children: string }) {
   );
 }
 
-function PartView({ part }: { part: Part }) {
+function PartView({ part, cleanChat }: { part: Part; cleanChat?: boolean }) {
   const { t } = useTranslation("coach");
   if (part.type === "text") return part.text.trim() ? <Prose text={part.text} /> : null;
   if (!part.type.startsWith("tool-")) return null;
   const name = part.type.slice(5);
   const tool = part as Part & { state: string; output?: unknown };
-  if (tool.state === "output-error") return <Caption>{t("chat.toolFailed")}</Caption>;
+  if (tool.state === "output-error") return cleanChat ? null : <Caption>{t("chat.toolFailed")}</Caption>;
   if (tool.state !== "output-available") return <Caption live>{RUNNING.includes(name) ? i18n.t(`coach:running.${name}` as "coach:running.get_day") : t("running.default")}</Caption>;
+  if (cleanChat) return null;
   return <Evidence name={name} output={tool.output} />;
 }
 
@@ -156,13 +157,13 @@ function UserMessage({ m, busy, onEdit }: { m: UIMessage; busy: boolean; onEdit:
   );
 }
 
-function AssistantMessage({ m, done, onRegenerate }: { m: UIMessage; done: boolean; onRegenerate?: () => void }) {
+function AssistantMessage({ m, done, cleanChat, onRegenerate }: { m: UIMessage; done: boolean; cleanChat?: boolean; onRegenerate?: () => void }) {
   const { t } = useTranslation("coach");
   const text = plainText(m);
-  return (
-    <View className="min-w-0 gap-3">
+  const body = (
+    <View className="min-w-0 flex-1 gap-3">
       {m.parts.map((p, i) => (
-        <PartView key={i} part={p} />
+        <PartView key={i} part={p} cleanChat={cleanChat} />
       ))}
       {done && (!!text || onRegenerate) && (
         <View className="flex-row gap-1">
@@ -170,6 +171,15 @@ function AssistantMessage({ m, done, onRegenerate }: { m: UIMessage; done: boole
           {onRegenerate && <IconAction label={t("chat.regenerate")} icon={RotateCcw} onPress={onRegenerate} />}
         </View>
       )}
+    </View>
+  );
+  if (!cleanChat) return body;
+  return (
+    <View className="flex-row items-start gap-2.5">
+      <View className="mt-0.5 size-7 shrink-0 items-center justify-center rounded-full border border-coach/40 bg-card">
+        <EcgMark height={11} tone="foreground" />
+      </View>
+      {body}
     </View>
   );
 }
@@ -239,6 +249,7 @@ export type CoachProps = {
 export function Coach({ id, initial, prefill, auto, activity, providerLabel, suggestions, today, onSaved }: CoachProps) {
   const { t } = useTranslation("coach");
   const { c } = useTheme();
+  const setup = useCoachSetup();
   const bottom = Math.max(useSafeAreaInsets().bottom, COMPOSER_GAP);
   const { ref: keyboardRef, onLayout: measureKeyboard, inset: keyboardInset } = useKeyboardInset();
   const [input, setInput] = useState(prefill);
@@ -272,7 +283,6 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
   const [editCarbs, setEditCarbs] = useState("");
   const [editFat, setEditFat] = useState("");
   const [estimatingFood, setEstimatingFood] = useState(false);
-  const [showLogMenu, setShowLogMenu] = useState(false);
   const [showStarred, setShowStarred] = useState(false);
   const starredMeals = useStarredMeals();
   const [pendingPhoto, setPendingPhoto] = useState<{ base64: string; mediaType: string } | null>(null);
@@ -349,7 +359,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
 
   const snapMeal = async () => {
     if (estimatingFood) return;
-    setShowLogMenu(false);
+    setShowStarred(false);
     const shot = await takeMealPhoto();
     if (!shot.ok) {
       if (shot.reason === "denied") toast.error("Camera permission is needed to snap a meal.");
@@ -434,7 +444,6 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
       return;
     }
     setShowStarred(false);
-    setShowLogMenu(false);
     dataChanged();
     const ctx = actionCtx();
     void checkPostMealNutritionNudge(ctx.store, ctx.timeZone);
@@ -446,7 +455,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     if (!t || busy) return;
     setError(null);
     setInput("");
-    setShowLogMenu(false);
+    setShowStarred(false);
     const isConfirm = /^(log(\s+it)?|save(\s+it)?|yes|yep|yeah|ok|okay|confirm|done)\.?$/i.test(t);
     if (isConfirm && pendingFood) {
       void savePendingFood();
@@ -491,7 +500,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
               m.role === "user" ? (
                 <UserMessage key={m.id} m={m} busy={busy} onEdit={(text) => !busy && (setError(null), void sendMessage({ text, messageId: m.id, metadata: m.metadata }))} />
               ) : (
-                <AssistantMessage key={m.id} m={m} done={!busy || i < messages.length - 1} onRegenerate={!busy && m.id === lastAnswer ? () => again(m.id) : undefined} />
+                <AssistantMessage key={m.id} m={m} done={!busy || i < messages.length - 1} cleanChat={!!setup?.cleanChat} onRegenerate={!busy && m.id === lastAnswer ? () => again(m.id) : undefined} />
               ),
             )}
             {status === "submitted" && (
@@ -776,7 +785,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
           </View>
         )}
         {showStarred && (
-          <Animated.View entering={FadeIn.duration(DURATION.fast)} className="mb-2 gap-2 rounded-2xl border border-border bg-card p-3">
+          <Animated.View entering={FadeIn.duration(DURATION.fast)} className="mb-2 gap-2.5 rounded-2xl border border-border bg-card p-3.5">
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-1.5">
                 <Star size={14} color={c.warning} fill={c.warning} />
@@ -787,62 +796,49 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
               </Press>
             </View>
             {starredMeals.length === 0 ? (
-              <Text className="text-xs text-muted-foreground">No starred meals yet. Tap the star icon on any meal in Nutrition history or chat to save it here.</Text>
+              <Text className="text-xs leading-4 text-muted-foreground">No starred meals yet. Tap the star icon on any meal in Nutrition, Food log, or chat to save it for 1-tap logging.</Text>
             ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ScrollView style={{ maxHeight: 200 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {starredMeals.map((s) => (
                   <Press
                     key={s.id}
-                    activeScale={0.96}
+                    activeScale={0.98}
                     accessibilityRole="button"
                     accessibilityLabel={`Quick log ${s.name}`}
                     onPress={() => void quickLogStarred(s)}
-                    className="max-w-[180px] gap-0.5 rounded-xl border border-border bg-background px-3 py-2"
+                    className="flex-row items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2.5"
                   >
-                    <Text numberOfLines={1} className="text-xs font-semibold text-foreground">{s.name}</Text>
-                    <Text numberOfLines={1} className="font-numeric text-[11px] text-muted-foreground">
-                      {`${Math.round(s.kcal)} kcal${s.protein ? ` · ${Math.round(s.protein)}g P` : ""}`}
-                    </Text>
+                    <View className="min-w-0 flex-1 gap-0.5">
+                      <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
+                        {s.name}
+                        {s.portion ? <Text className="font-normal text-muted-foreground">{` · ${s.portion}`}</Text> : null}
+                      </Text>
+                      <Text numberOfLines={1} className="font-numeric text-xs text-muted-foreground">
+                        {`${Math.round(s.kcal)} kcal${s.protein ? ` · ${Math.round(s.protein)}g P` : ""}${s.carbs ? ` · ${Math.round(s.carbs)}g C` : ""}${s.fat ? ` · ${Math.round(s.fat)}g F` : ""}`}
+                      </Text>
+                    </View>
+                    <View className="flex-row items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5">
+                      <Plus size={12} color={c["primary-foreground"]} strokeWidth={2.5} />
+                      <Text className="text-[11px] font-bold uppercase tracking-[0.05em] text-primary-foreground">Log</Text>
+                    </View>
                   </Press>
                 ))}
               </ScrollView>
             )}
           </Animated.View>
         )}
-        {showLogMenu && (
-          <Animated.View entering={FadeIn.duration(DURATION.fast)} className="mb-2 flex-row gap-2">
-            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.select(); setShowLogMenu(false); setShowStarred((v) => !v); }} className="flex-1 flex-row items-center justify-center gap-1 rounded-xl border border-border bg-card py-2.5">
-              <Star size={12} color={c.warning} fill={c.warning} />
-              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Starred</Text>
-            </Press>
-            <Press activeScale={0.96} accessibilityRole="button" onPress={() => void snapMeal()} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Snap</Text>
-            </Press>
-            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push("/nutrition"); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Nutrition</Text>
-            </Press>
-            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); setInput("Today my mood is "); inputRef.current?.focus(); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Mood</Text>
-            </Press>
-            <Press activeScale={0.96} accessibilityRole="button" onPress={() => { haptic.tap(); setShowLogMenu(false); push(`/checkin?d=${today}`); }} className="flex-1 items-center rounded-xl border border-border bg-card py-2.5">
-              <Text numberOfLines={1} className="text-xs font-semibold text-foreground">Journal</Text>
-            </Press>
-          </Animated.View>
-        )}
         <View className="flex-row items-end gap-1 rounded-[28px] border border-border bg-card p-1.5">
           <Press
             activeScale={0.94}
             accessibilityRole="button"
-            accessibilityLabel="Quick log menu"
+            accessibilityLabel="Starred meals"
             onPress={() => {
               haptic.select();
-              setShowLogMenu((v) => !v);
+              setShowStarred((v) => !v);
             }}
-            className="size-10 items-center justify-center rounded-full bg-secondary"
+            className={cn("size-10 items-center justify-center rounded-full", showStarred ? "bg-primary" : "bg-secondary")}
           >
-            <Animated.View style={{ transform: [{ rotate: showLogMenu ? "45deg" : "0deg" }] }}>
-              <Icon icon={Plus} size={18} />
-            </Animated.View>
+            <Star size={17} color={showStarred ? c["primary-foreground"] : c.warning} fill={showStarred ? c["primary-foreground"] : c.warning} strokeWidth={1.85} />
           </Press>
           <Press
             activeScale={0.94}

@@ -17,6 +17,7 @@ import { getRecovery } from "@/queries/recovery"
 import { getWeeklyTrends, type TrendViewKey } from "@/queries/trendView"
 import { type QueryCtx, todayOf } from "@/queries/common"
 import { Card } from "@/ui/Card"
+import { Text } from "@/ui/Text"
 import { InsightCard } from "@/ui/metrics/InsightCard"
 import { KeyStatRow } from "@/ui/metrics/KeyStatRow"
 import { ScoreDial } from "@/ui/metrics/ScoreDial"
@@ -96,7 +97,10 @@ export function RecoveryScreen() {
         }
         insight={vm.insight ? <InsightCard body={vm.insight} action={{ label: t("exploreInsights"), href: trendHref("recovery", { d, today }) }} /> : null}
         primary={<BehaviorInsights chips={extras.behaviors} href={dayHref("/journal/insights", d, today)} />}
-        secondary={[<HrvStatusCard key="hrv" d={d} />]}
+        secondary={[
+          r.value !== null && <ReadinessCard key="readiness" score={r.value} />,
+          <HrvStatusCard key="hrv" d={d} />,
+        ]}
         footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
       />
       {coach && (
@@ -107,6 +111,41 @@ export function RecoveryScreen() {
         />
       )}
     </View>
+  )
+}
+
+function ReadinessCard({ score }: { score: number }) {
+  const pct = Math.round(score)
+  const tier =
+    pct >= 67
+      ? {
+          title: "Prime for high strain",
+          badge: "Green · Peak",
+          tone: "text-optimal-text",
+          body: "Your body is well recovered. Great day for Zone 4–5 intervals, a tempo run, or heavy strength work.",
+        }
+      : pct >= 34
+        ? {
+            title: "Moderate training day",
+            badge: "Yellow · Steady",
+            tone: "text-warning-text",
+            body: "Aim for steady Zone 2–3 aerobic work, mobility, or moderate strength rather than max-effort sets.",
+          }
+        : {
+            title: "Prioritize active recovery",
+            badge: "Red · Rest",
+            tone: "text-recovery-red-text",
+            body: "Keep effort light (walking, stretching, hydration) and aim for an earlier bedtime tonight.",
+          }
+  return (
+    <Card className="gap-1.5 p-4">
+      <View className="flex-row items-center justify-between">
+        <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Training Readiness</Text>
+        <Text className={`text-xs font-bold ${tier.tone}`}>{tier.badge}</Text>
+      </View>
+      <Text className="text-base font-bold text-foreground">{tier.title}</Text>
+      <Text className="text-sm leading-5 text-foreground-secondary">{tier.body}</Text>
+    </Card>
   )
 }
 

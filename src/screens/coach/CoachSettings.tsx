@@ -9,7 +9,7 @@ import { i18n } from "@/i18n/config";
 import { MAX_NOTES } from "@/coach/instructions";
 import { providerLabel, providerOf } from "@/coach/providers";
 import { useCoachSetup } from "@/coach/session";
-import { clearCaptured, deleteAllChats, forgetAllMemories, removeProvider, setAiDailyInsights, setAutoAnalysis, setConsent, setInstructions, setMemory } from "@/coach/storage";
+import { clearCaptured, deleteAllChats, forgetAllMemories, removeProvider, setAiDailyInsights, setAutoAnalysis, setCleanChat, setConsent, setInstructions, setMemory } from "@/coach/storage";
 import { Card } from "@/ui/Card";
 import { Text } from "@/ui/Text";
 import { toast } from "@/ui/Toast";
@@ -118,6 +118,13 @@ export function CoachSettings() {
             hint="Use your saved AI provider for a personalized daily summary on Home. When off, smart on-device insights are used."
             value={setup.aiDailyInsights}
             onChange={(on) => void setAiDailyInsights(on).catch(failed)}
+          />
+          <SwitchRow
+            rule
+            label="Clean chat replies"
+            hint="Show clean text answers without embedded data cards (your biometrics and cards are still shared with the coach)."
+            value={setup.cleanChat}
+            onChange={(on) => void setCleanChat(on).catch(failed)}
           />
           <View className="mt-1 flex-row flex-wrap gap-2">
             <SmallButton label="Nutrition notifications" onPress={() => push("/settings?s=notifications")} />

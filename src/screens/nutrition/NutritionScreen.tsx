@@ -14,6 +14,7 @@ import { clock, DAY, formatDay, FORMATS } from "@/lib/format";
 import { addDays } from "@/lib/time";
 import { stepDay } from "@/lib/url";
 import { mealKey, toggleStarMeal, useStarredMeals } from "@/nutrition/favorites";
+import { estimateMicronutrients } from "@/nutrition/micronutrients";
 import { TARGET_KEYS, TARGET_LIMITS } from "@/nutrition/targets";
 import { loadDays, type QueryCtx } from "@/queries/common";
 import { getNutrition, type Averages, type FoodItem, type NutritionVM } from "@/queries/nutrition";
@@ -436,20 +437,22 @@ export function NutritionScreen() {
             </SectionShell>
             <SectionShell
               variant="card"
-              title="Hydration & Fiber"
+              title={water !== null && water > 0 ? "Hydration & Fiber" : "Fiber"}
               info={false}
               action={{ label: "+ Water", href: dayParam ? `/log?kind=water&d=${dayParam}` : "/log?kind=water" }}
             >
               <View className="gap-3">
-                <View className="gap-1">
-                  <View className="flex-row items-center justify-between">
-                    <Text className="text-xs font-medium text-muted-foreground">Water</Text>
-                    <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">
-                      {water !== null ? `${grouped(water)} / 2,500 ml` : "0 / 2,500 ml"}
-                    </Text>
+                {water !== null && water > 0 && (
+                  <View className="gap-1">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-xs font-medium text-muted-foreground">Water</Text>
+                      <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">
+                        {`${grouped(water)} / 2,500 ml`}
+                      </Text>
+                    </View>
+                    <AnimatedBar pct={waterPct} barClassName="bg-brand" trackClassName="h-2 w-full bg-secondary" />
                   </View>
-                  <AnimatedBar pct={waterPct} barClassName="bg-brand" trackClassName="h-2 w-full bg-secondary" />
-                </View>
+                )}
                 <View className="gap-1">
                   <View className="flex-row items-center justify-between">
                     <Text className="text-xs font-medium text-muted-foreground">Fiber</Text>
@@ -461,6 +464,41 @@ export function NutritionScreen() {
                 </View>
               </View>
             </SectionShell>
+            {(() => {
+              const allFoods = vm.meals.flatMap((g) => g.items);
+              const micros = estimateMicronutrients(allFoods);
+              const hasMeals = allFoods.some((f) => !f.duplicateOf);
+              return (
+                <SectionShell
+                  variant="card"
+                  title="Vitamins & Minerals"
+                  aside={hasMeals ? "Estimated from meals" : undefined}
+                  info={{ title: "Vitamins & Minerals", body: "Daily Vitamin C, Vitamin D, Iron, Calcium, Potassium, and Magnesium estimated from the meals you logged today against standard daily targets." }}
+                >
+                  {!hasMeals ? (
+                    <Text className="text-xs leading-4 text-muted-foreground">Log meals today to see your estimated Vitamin C, Vitamin D, Iron, Calcium, Potassium, and Magnesium intake.</Text>
+                  ) : (
+                    <View className="gap-2.5">
+                      {micros.map((m) => (
+                        <View key={m.key} className="gap-1">
+                          <View className="flex-row items-center justify-between">
+                            <Text className="text-xs font-medium text-muted-foreground">{m.label}</Text>
+                            <Text className="font-numeric text-xs font-semibold tabular-nums text-foreground">
+                              {`${m.value} / ${grouped(m.target)} ${m.unit} (${m.pct}%)`}
+                            </Text>
+                          </View>
+                          <AnimatedBar
+                            pct={m.pct}
+                            barClassName={m.pct >= 75 ? "bg-optimal" : m.pct >= 40 ? "bg-brand" : "bg-warning"}
+                            trackClassName="h-1.5 w-full bg-secondary"
+                          />
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </SectionShell>
+              );
+            })()}
           </View>
         }
         secondary={[

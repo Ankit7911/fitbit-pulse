@@ -3,8 +3,10 @@
 import { useCoachSetup } from "@/coach/session";
 import { coachReady } from "@/coach/providers";
 import { ActivityCoach } from "../coach/ActivityCoach";
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
 import { Trans, useTranslation } from "react-i18next";
 import { clock, DAY, formatDay, hmm } from "@/lib/format";
 import { addDays } from "@/lib/time";
@@ -13,10 +15,16 @@ import type { QueryCtx } from "@/queries/common";
 import { getSleepExtras, type SleepExtras } from "@/queries/mobileExtras";
 import { getSleep } from "@/queries/sleep";
 import { getWeeklyTrends, type TrendViewKey, type TrendViewVM } from "@/queries/trendView";
-import type { SleepVM } from "@/queries/types";
+import type { KeyStat, SleepVM } from "@/queries/types";
+import { BedDouble, Bell, Clock, Gauge, Moon } from "lucide-react-native";
+import { Press } from "@/ui/Press";
+import { toast } from "@/ui/Toast";
+import { Card, INSET_ROW } from "@/ui/Card";
 import { cn } from "@/ui/cn";
+import { Icon } from "@/ui/Icon";
 import { InsightCard } from "@/ui/metrics/InsightCard";
 import { CAPTION, LABEL } from "@/ui/metrics/primitives";
+import { BAR_CORNERS } from "@/ui/radius";
 import { ReasonPlaceholder } from "@/ui/metrics/ReasonPlaceholder";
 import { ScoreDial } from "@/ui/metrics/ScoreDial";
 import { ShareButton } from "@/ui/share/ShareButton";
@@ -101,6 +109,67 @@ export function SleepScreen() {
   return shown && timeZone ? <Sleep vm={shown.vm} weekly={shown.weekly} timeZone={timeZone} /> : <SleepSkeleton />;
 }
 
+const SLEEP_STATUS_ICON: Record<string, typeof Moon> = {
+  hours: Moon,
+  consistency: Clock,
+  efficiency: BedDouble,
+};
+
+function SleepSummaryCard({ items }: { items: KeyStat[] }) {
+  const { t } = useTranslation("sleep");
+  const statusOf = (v: number | null): "poor" | "sufficient" | "optimal" | null =>
+    v === null ? null : v >= 85 ? "optimal" : v >= 70 ? "sufficient" : "poor";
+  const lit = {
+    poor: "bg-warning",
+    sufficient: "bg-foreground/75",
+    optimal: "bg-optimal",
+  } as const;
+  return (
+    <Card className="gap-0 px-4 py-1">
+      <View>
+        {items.map((k, i) => {
+          const val = k.metric.value;
+          const st = k.status ?? statusOf(val);
+          const Glyph = SLEEP_STATUS_ICON[k.key] ?? Gauge;
+          return (
+            <Fragment key={k.key}>
+              {i > 0 && <View className="h-px bg-border" />}
+              <View className="min-h-[48px] flex-row items-center gap-3 py-2.5">
+                <Icon icon={Glyph} size={16} tone="muted-foreground" strokeWidth={1.75} />
+                <Text numberOfLines={1} className={cn(LABEL, "min-w-0 flex-1")}>
+                  {k.label}
+                </Text>
+                <View className="flex-row items-center gap-1" accessibilityElementsHidden>
+                  {(["poor", "sufficient", "optimal"] as const).map((tier) => (
+                    <View key={tier} className={cn("h-1 w-4", BAR_CORNERS, st === tier ? lit[tier] : "bg-dial-track")} />
+                  ))}
+                </View>
+                <Text className="w-12 text-right font-numeric text-base font-bold leading-5 tabular-nums text-foreground">
+                  {val === null ? "—" : `${Math.round(val)}%`}
+                </Text>
+              </View>
+            </Fragment>
+          );
+        })}
+      </View>
+      <View className={cn(INSET_ROW, "mb-2 mt-1 flex-row items-center gap-4 py-2")}>
+        <View className="flex-row items-center gap-1.5">
+          <View className={cn("h-1 w-3 bg-warning", BAR_CORNERS)} />
+          <Text className="text-[11px] font-medium text-muted-foreground">{t("status.poor", { defaultValue: "Poor" })}</Text>
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          <View className={cn("h-1 w-3 bg-foreground/75", BAR_CORNERS)} />
+          <Text className="text-[11px] font-medium text-muted-foreground">{t("status.sufficient", { defaultValue: "Sufficient" })}</Text>
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          <View className={cn("h-1 w-3 bg-optimal", BAR_CORNERS)} />
+          <Text className="text-[11px] font-medium text-muted-foreground">{t("status.optimal", { defaultValue: "Optimal" })}</Text>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
 function Sleep({ vm, weekly, timeZone }: { vm: SleepPageVM; weekly: TrendViewVM[]; timeZone: string }) {
   const { t } = useTranslation("sleep");
   const { t: coachT } = useTranslation("coach");
@@ -138,6 +207,7 @@ function Sleep({ vm, weekly, timeZone }: { vm: SleepPageVM; weekly: TrendViewVM[
         notch
         share={p.value !== null && <ShareButton title={t("title")} date={formatDay(d, DAY.short)}>{dial}</ShareButton>}
         hero={dial}
+        summary={vm.summary.length > 0 ? <SleepSummaryCard items={vm.summary} /> : undefined}
         insight={vm.insight ? <InsightCard body={vm.insight} action={{ label: t("insight.explore"), href: trendHref("sleep", { d, today }) }} /> : undefined}
         primary={
           <SectionShell variant="card" title={t("cards.lastNight")} aside={t("cards.vsPrior30")} info={cardInfoFor("Last night’s sleep", t("cards.lastNight"))}>
@@ -172,12 +242,48 @@ function Sleep({ vm, weekly, timeZone }: { vm: SleepPageVM; weekly: TrendViewVM[
   );
 }
 
-function Planner({ vm, timeZone }: { vm: Pick<SleepVM, "planner">; timeZone: string }) {
+const WINDDOWN_KEY = "pulse.sleep.winddown";
+
+function Planner({ vm, timeZone }: { vm: Pick<SleepVM, "planner" | "hoursVsNeed">; timeZone: string }) {
   const { t } = useTranslation("sleep");
+  const [windDownOn, setWindDownOn] = useState(false);
+  useEffect(() => {
+    void AsyncStorage.getItem(WINDDOWN_KEY)
+      .then((v) => setWindDownOn(v === "1"))
+      .catch(() => {});
+  }, []);
   const m = vm.planner;
   if (m.value === null)
     return <ReasonPlaceholder reason={m.reason} nightsLeft={m.nightsLeft} size="md" copy={m.reason === "calibrating" ? t("planner.calibrating") : undefined} />;
   const plan = m.value;
+  const needInfo = vm.hoursVsNeed.value;
+  const debtMin = needInfo ? Math.max(0, Math.round(needInfo.needMin - needInfo.asleepMin)) : 0;
+  const primaryBed = plan.plans[0]?.bedtimeAt;
+  const toggleWindDown = async () => {
+    const next = !windDownOn;
+    setWindDownOn(next);
+    await AsyncStorage.setItem(WINDDOWN_KEY, next ? "1" : "0").catch(() => {});
+    if (!next) {
+      await Notifications.cancelScheduledNotificationAsync("sleep-winddown").catch(() => {});
+      toast.success("Wind-down reminder turned off");
+      return;
+    }
+    if (!primaryBed) return;
+    const triggerMs = primaryBed - 30 * 60_000;
+    if (triggerMs <= Date.now()) {
+      toast.success("Wind-down reminder enabled for tomorrow night");
+      return;
+    }
+    await Notifications.scheduleNotificationAsync({
+      identifier: "sleep-winddown",
+      content: {
+        title: "Time to wind down",
+        body: `Target bedtime is ${clock(primaryBed, timeZone)} — 30 minutes left to hit your ${hmm(plan.needMin)} sleep need.`,
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(triggerMs) },
+    }).catch(() => {});
+    toast.success(`Wind-down reminder set for ${clock(triggerMs, timeZone)}`);
+  };
   const row = (label: string, caption: string, time: string) => (
     <View key={label} className="min-h-[52px] flex-row items-center gap-3 py-2">
       <View className="min-w-0 flex-1">
@@ -189,7 +295,15 @@ function Planner({ vm, timeZone }: { vm: Pick<SleepVM, "planner">; timeZone: str
   );
   const rows = [...plan.plans.map((q) => row(t(`planner.plan.${q.key === "get_by" ? "getBy" : q.key}`), t("planner.shareOfNeed", { pct: Math.round(q.share * 100) }), clock(q.bedtimeAt, timeZone))), row(t("planner.typicalWake"), t(plan.weekdayWake ? "planner.weekdayWake" : "planner.weekendWake"), clock(plan.wakeAt, timeZone))];
   return (
-    <View className="gap-2">
+    <View className="gap-3">
+      {needInfo && (
+        <View className="flex-row items-center justify-between rounded-xl bg-inset px-3 py-2">
+          <Text className="text-xs font-medium text-muted-foreground">Sleep debt</Text>
+          <Text className={cn("font-numeric text-xs font-bold tabular-nums", debtMin > 45 ? "text-warning-text" : "text-optimal-text")}>
+            {debtMin > 0 ? hmm(debtMin) : "None (caught up)"}
+          </Text>
+        </View>
+      )}
       <View>
         {rows.map((r, i) => (
           <Fragment key={i}>
@@ -198,9 +312,23 @@ function Planner({ vm, timeZone }: { vm: Pick<SleepVM, "planner">; timeZone: str
           </Fragment>
         ))}
       </View>
-      <Text className={CAPTION}>
-        <Trans t={t} i18nKey="planner.needTonight" values={{ value: hmm(plan.needMin) }} components={{ n: <Text className="font-numeric tabular-nums" /> }} />
-      </Text>
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className={cn(CAPTION, "flex-1")}>
+          <Trans t={t} i18nKey="planner.needTonight" values={{ value: hmm(plan.needMin) }} components={{ n: <Text className="font-numeric tabular-nums" /> }} />
+        </Text>
+        <Press
+          activeScale={0.96}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: windDownOn }}
+          onPress={() => void toggleWindDown()}
+          className={cn("flex-row items-center gap-1.5 rounded-full border px-3 py-1.5", windDownOn ? "border-optimal/50 bg-optimal/15" : "border-border bg-secondary")}
+        >
+          <Icon icon={Bell} size={12} tone={windDownOn ? "optimal-text" : "muted-foreground"} />
+          <Text className={cn("text-[11px] font-semibold", windDownOn ? "text-optimal-text" : "text-muted-foreground")}>
+            {windDownOn ? "30m reminder on" : "Remind 30m before"}
+          </Text>
+        </Press>
+      </View>
     </View>
   );
 }

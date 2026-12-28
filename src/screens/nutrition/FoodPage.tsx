@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Keyboard, Linking, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Camera, ImagePlus, PencilLine, ShieldCheck, Sparkles, Trash2, type LucideIcon } from "lucide-react-native";
+import { Camera, ImagePlus, PencilLine, ShieldCheck, Sparkles, Star, Trash2, type LucideIcon } from "lucide-react-native";
 import type { ActionResult } from "@/actions/journal";
 import { i18n } from "@/i18n/config";
 import { logFoods, updateFoodEntry, type FoodItemInput } from "@/actions/log";
@@ -18,6 +18,7 @@ import { FORMATS } from "@/lib/format";
 import { addDays, wall } from "@/lib/time";
 import { parseDay } from "@/lib/url";
 import { estimateFood, MAX_DESCRIPTION, type Confidence, type EstimateInput, type EstimateProblem } from "@/nutrition/estimate";
+import { mealKey, toggleStarMeal, useStarredMeals } from "@/nutrition/favorites";
 import { coachReady, providerLabel } from "@/coach/providers";
 import { deviceModel, useCoachSetup } from "@/coach/session";
 import { chooseMealPhoto, takeMealPhoto, type MealPhoto } from "@/nutrition/photo";
@@ -39,6 +40,7 @@ import { CAPTION } from "@/ui/metrics/primitives";
 import { Press } from "@/ui/Press";
 import { TaskPage, TaskSection } from "@/ui/shells/TaskPage";
 import { Text } from "@/ui/Text";
+import { useTheme } from "@/ui/theme";
 import { toast } from "@/ui/Toast";
 import { goBack, push } from "@/ui/navigate";
 
@@ -249,6 +251,8 @@ function Sheet({
   prevMeals: { meal: Meal | "UNKNOWN"; label: string; kcal: number; items: FoodItem[] }[];
 }) {
   const { t } = useTranslation("nutrition");
+  const { c } = useTheme();
+  const starredMeals = useStarredMeals();
   const setup = useCoachSetup();
   const hasKey = coachReady(setup);
   const provider = providerLabel(setup?.provider ?? null);
@@ -565,12 +569,47 @@ function Sheet({
         <Text className={CAPTION}>{via === "photo" ? t("food.viaPhoto") : t("food.viaText")}</Text>
       </View>
     );
+    const reviewItems = drafts
+      .map((d) => foodItemOf(d.form))
+      .filter((x): x is FoodItemInput => typeof x !== "string");
+    const reviewSummary = reviewItems.length
+      ? {
+          name: reviewItems.map((i) => i.name).join(" + "),
+          kcal: reviewItems.reduce((s, i) => s + i.kcal, 0),
+          protein: reviewItems.some((i) => i.protein !== null) ? reviewItems.reduce((s, i) => s + (i.protein ?? 0), 0) : null,
+          carbs: reviewItems.some((i) => i.carbs !== null) ? reviewItems.reduce((s, i) => s + (i.carbs ?? 0), 0) : null,
+          fat: reviewItems.some((i) => i.fat !== null) ? reviewItems.reduce((s, i) => s + (i.fat ?? 0), 0) : null,
+          fiber: reviewItems.some((i) => i.fiber != null) ? reviewItems.reduce((s, i) => s + (i.fiber ?? 0), 0) : null,
+          meal,
+        }
+      : null;
+    const reviewStarred = reviewSummary ? starredMeals.some((s) => mealKey(s) === mealKey(reviewSummary)) : false;
     footer = (
       <>
         {errorLine}
-        <Button onPress={saveReview} disabled={saving || !drafts.length}>
-          {saving ? t("food.saving") : drafts.length > 1 ? t("food.saveMany", { count: drafts.length }) : t("actions.save", { ns: "common" })}
-        </Button>
+        <View className="flex-row items-center gap-2">
+          {reviewSummary && (
+            <Press
+              activeScale={0.95}
+              accessibilityRole="button"
+              accessibilityLabel={reviewStarred ? "Unstar meal" : "Star meal"}
+              onPress={() => {
+                haptic.select();
+                void toggleStarMeal(reviewSummary).then(({ starred }) => {
+                  toast.success(starred ? `Starred ${reviewSummary.name}` : `Removed ${reviewSummary.name} from starred`);
+                });
+              }}
+              className="size-12 items-center justify-center rounded-full border border-border bg-secondary"
+            >
+              <Star size={18} color={reviewStarred ? c.warning : c["secondary-foreground"]} fill={reviewStarred ? c.warning : "none"} strokeWidth={1.9} />
+            </Press>
+          )}
+          <View className="flex-1">
+            <Button onPress={saveReview} disabled={saving || !drafts.length}>
+              {saving ? t("food.saving") : drafts.length > 1 ? t("food.saveMany", { count: drafts.length }) : t("actions.save", { ns: "common" })}
+            </Button>
+          </View>
+        </View>
         <Button variant="outline-pill" onPress={typeIt} disabled={saving}>
           {t("food.enterYourself")}
         </Button>
@@ -589,12 +628,37 @@ function Sheet({
         {edit?.via === "photo" && <Text className={CAPTION}>{t("food.fromPhotoNote")}</Text>}
       </View>
     );
+    const maybeItem = foodItemOf(form);
+    const typedItem = typeof maybeItem === "string" ? null : maybeItem;
+    const typedStarred = typedItem ? starredMeals.some((s) => mealKey(s) === mealKey(typedItem)) : false;
     footer = (
       <>
         {errorLine}
-        <Button onPress={saveTyped} disabled={saving}>
-          {saving ? t("food.saving") : edit ? t("food.saveChanges") : t("actions.save", { ns: "common" })}
-        </Button>
+        <View className="flex-row items-center gap-2">
+          <Press
+            activeScale={0.95}
+            accessibilityRole="button"
+            accessibilityLabel={typedStarred ? "Unstar meal" : "Star meal"}
+            onPress={() => {
+              if (!typedItem) {
+                toast.error(typeof maybeItem === "string" ? maybeItem : "Enter a food name and calories first");
+                return;
+              }
+              haptic.select();
+              void toggleStarMeal({ ...typedItem, meal }).then(({ starred }) => {
+                toast.success(starred ? `Starred ${typedItem.name}` : `Removed ${typedItem.name} from starred`);
+              });
+            }}
+            className="size-12 items-center justify-center rounded-full border border-border bg-secondary"
+          >
+            <Star size={18} color={typedStarred ? c.warning : c["secondary-foreground"]} fill={typedStarred ? c.warning : "none"} strokeWidth={1.9} />
+          </Press>
+          <View className="flex-1">
+            <Button onPress={saveTyped} disabled={saving}>
+              {saving ? t("food.saving") : edit ? t("food.saveChanges") : t("actions.save", { ns: "common" })}
+            </Button>
+          </View>
+        </View>
         {!edit && hasKey && (
           <Button variant="outline-pill" onPress={again} disabled={saving}>
             {t("food.estimateInstead")}

@@ -20,6 +20,8 @@ export type CoachSetup = {
   autoAnalysis: boolean;
   /** Whether to generate a daily AI insight card on Home using the saved provider (off by default). */
   aiDailyInsights: boolean;
+  /** Whether to hide embedded tool/data cards in chat replies (clean text-only WHOOP Coach style). */
+  cleanChat: boolean;
   /** Whether the coach may remember facts from chats and use them in answers. */
   memory: boolean;
   /** The person's own server (provider "custom"): its OpenAI-compatible URL. */
@@ -28,7 +30,7 @@ export type CoachSetup = {
 
 const SETUP_KEY = "pulse.coach.setup";
 const API_KEY = "pulse.coach.apiKey";
-const EMPTY: CoachSetup = { provider: null, model: null, last4: null, consent: false, instructions: null, autoAnalysis: true, aiDailyInsights: false, memory: true, baseUrl: null };
+const EMPTY: CoachSetup = { provider: null, model: null, last4: null, consent: false, instructions: null, autoAnalysis: true, aiDailyInsights: false, cleanChat: false, memory: true, baseUrl: null };
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((f) => f());
@@ -69,6 +71,8 @@ export const setInstructions = (notes: string | null) => patchSetup({ instructio
 export const setAutoAnalysis = (on: boolean) => patchSetup({ autoAnalysis: on });
 
 export const setAiDailyInsights = (on: boolean) => patchSetup({ aiDailyInsights: on });
+
+export const setCleanChat = (on: boolean) => patchSetup({ cleanChat: on });
 
 /** Whether the coach may remember facts from chats and fold them into answers. */
 export const setMemory = (on: boolean) => patchSetup({ memory: on });
