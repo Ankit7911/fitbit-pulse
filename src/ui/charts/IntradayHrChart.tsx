@@ -155,9 +155,9 @@ function Chart({ hr, variant, zoned }: { hr: HrSeries; variant: "day" | "activit
                 {hr.now != null && inView(hr.now) && <DashedLine x1={tx(hr.now)} x2={tx(hr.now)} y1={y0} y2={y1} color={c["chart-cursor"]} dash={[4, 4]} />}
                 {a && <DashedLine x1={tx(a.t)} x2={tx(a.t)} y1={y0} y2={y1} color={c["chart-cursor"]} />}
                 <FadeFill path={areaPath(mk("cool"), y1, "monotone")} color={c.foreground} y0={y0} y1={y1} from={0.1} to={0} />
-                <StrokePath path={linePath(mk("cool"), "monotone")} width={1.25} paint={{ color: c["muted-foreground"] }} />
+                <StrokePath path={linePath(mk("cool"), "monotone")} width={0.95} paint={{ color: c["muted-foreground"] }} />
                 {hotTop > domain[0] && <FadeFill path={areaPath(mk("hot"), y1, "monotone")} color={css(bandColor(hotTop, bands))} y0={y(hotTop)} y1={y1} from={0.3} to={0} />}
-                <StrokePath path={linePath(mk("hot"), "monotone")} width={1.75} paint={hotPaint} />
+                <StrokePath path={linePath(mk("hot"), "monotone")} width={1.15} paint={hotPaint} />
                 {a && a.bpm !== null && <GlowDot x={tx(a.t)} y={y(a.bpm)} fill={css(bandColor(a.bpm, bands))} />}
               </PlotCanvas>
               {variant === "day" && <SpanHeads spans={hr.spans} x={tx} x0={x0} x1={x1} y0={y0} />}

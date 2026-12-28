@@ -1,6 +1,6 @@
-import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal, ScrollView, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
@@ -144,6 +144,22 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
   const { t } = useTranslation("home");
   const { firstDay } = useShellCalendar();
   const [, setDay] = useSelectedDay();
+  const lastDayRef = useRef(d);
+  const pageOpacity = useSharedValue(1);
+  const pageX = useSharedValue(0);
+  useEffect(() => {
+    if (d === lastDayRef.current) return;
+    const dir = d > lastDayRef.current ? 1 : -1;
+    lastDayRef.current = d;
+    pageOpacity.value = 0.25;
+    pageX.value = dir * 18;
+    pageOpacity.value = withTiming(1, { duration: 150 });
+    pageX.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
+  }, [d, pageOpacity, pageX]);
+  const pageStyle = useAnimatedStyle(() => ({
+    opacity: pageOpacity.value,
+    transform: [{ translateX: pageX.value }],
+  }));
   // Swiping steps the day as the date pill's chevrons do, stopping at the first day and today.
   const onSwipe = (dir: -1 | 1) => {
     const next = stepDay(d, dir, today, firstDay);
@@ -376,7 +392,7 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
           </View>
         ),
         main: (
-          <View>
+          <Animated.View style={pageStyle}>
             {placed.map(({ key, node }, i) => {
               // A module with its own heading (My Day, My Dashboard) or the week banner sits 32 px from the one above;
               // the cards that follow it read as part of it, 12 px apart, as when Home's order was fixed.
@@ -391,7 +407,7 @@ function Home({ vm, timeZone }: { vm: HomePageVM; timeZone: string }) {
                 <View key={key} className={placed[i - 1]?.key === "alert" ? undefined : space}>{node}</View>
               );
             })}
-          </View>
+          </Animated.View>
         ),
         bottom: <CardButtonLink href="/edit-home" icon={Pencil} label={t("layout.edit")} />,
       }}
@@ -615,14 +631,18 @@ function JournalWeek({ vm, at }: { vm: HomePageVM; at: (href: string) => string 
 
 const ALERT_DISMISSED_KEY = "pulse.home.monitorAlert.dismissed";
 
+let alertDismissedDay: string | null = null;
+
 function MonitorAlert({ alert, href, day }: { alert: NonNullable<HomeVM["monitorAlert"]>; href: string; day: string }) {
   const { c } = useTheme();
   const { t } = useTranslation("home");
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(() => alertDismissedDay === day);
   useEffect(() => {
     let live = true;
+    setDismissed(alertDismissedDay === day);
     AsyncStorage.getItem(ALERT_DISMISSED_KEY)
       .then((saved) => {
+        if (saved) alertDismissedDay = saved;
         if (live) setDismissed(saved === day);
       })
       .catch(() => {});
@@ -659,6 +679,7 @@ function MonitorAlert({ alert, href, day }: { alert: NonNullable<HomeVM["monitor
         accessibilityLabel="Dismiss alert"
         hitSlop={{ left: 10, right: 10, top: 10, bottom: 10 }}
         onPress={() => {
+          alertDismissedDay = day;
           setDismissed(true);
           AsyncStorage.setItem(ALERT_DISMISSED_KEY, day).catch(() => {});
         }}

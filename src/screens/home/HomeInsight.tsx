@@ -6,10 +6,11 @@
 // stacks every card in one grid cell so the box keeps the tallest card's height; here the active card is in the flow, the
 // others sit on top of it, and the box takes the tallest measured height.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
-import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Check } from "lucide-react-native";
 import { CARD_CLASS, CardFill, useCardStyle } from "@/ui/Card";
 import { haptic } from "@/ui/haptics";
@@ -23,7 +24,7 @@ import { getAiDailyInsight } from "@/coach/dailyInsight";
 import { useCoachSetup } from "@/coach/session";
 import { getBodyReminderItem } from "@/lib/bodyReminder";
 
-export type HomeInsightItem = { key: string; title: string; body: string; href: string };
+export type HomeInsightItem = { key: string; title: string; body: string; href: string; generatedAt?: number };
 
 /** One card's text: it fades (150 ms) when it becomes the active one. */
 function Slide({ active, onHeight, children, label }: { active: boolean; onHeight: (h: number) => void; children: ReactNode; label?: string }) {
@@ -48,6 +49,8 @@ function Slide({ active, onHeight, children, label }: { active: boolean; onHeigh
 
 /** `{ day, keys }`: the cards dismissed on `day`. */
 const DISMISSED_KEY = "pulse.home.insights.dismissed";
+type DismissState = { keys: string[]; aiDismissedAt?: number };
+const dismissedMemory = new Map<string, DismissState>();
 
 export function HomeInsight({
   day,
@@ -63,13 +66,19 @@ export function HomeInsight({
   className?: string;
 }) {
   const { t } = useTranslation("home");
-  const [dismissed, setDismissed] = useState<string[] | null>(null);
+  const [dismissState, setDismissState] = useState<DismissState>(() => dismissedMemory.get(day) ?? { keys: [] });
   const [heights, setHeights] = useState<number[]>([]);
   const [aiItem, setAiItem] = useState<HomeInsightItem | null>(null);
   const [bodyItem, setBodyItem] = useState<HomeInsightItem | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
   const setup = useCoachSetup();
   const aiEnabled = !!setup?.aiDailyInsights;
   const shadow = useCardStyle();
+  useFocusEffect(
+    useCallback(() => {
+      setFocusTick((n) => n + 1);
+    }, []),
+  );
   useEffect(() => {
     let live = true;
     void getBodyReminderItem().then((res) => {
@@ -91,35 +100,48 @@ export function HomeInsight({
     return () => {
       live = false;
     };
-  }, [aiEnabled, day, all.length, nutritionContext, isToday]);
+  }, [aiEnabled, day, all.length, nutritionContext, isToday, focusTick]);
   useEffect(() => {
     let live = true;
+    const cached = dismissedMemory.get(day);
+    if (cached) setDismissState(cached);
     AsyncStorage.getItem(DISMISSED_KEY)
       .then((raw) => {
-        const v = raw ? (JSON.parse(raw) as { day: string; keys: string[] }) : null;
-        if (live) setDismissed(v?.day === day ? v.keys : []);
+        const v = raw ? (JSON.parse(raw) as { day: string; keys?: string[]; aiDismissedAt?: number }) : null;
+        const next: DismissState = v?.day === day ? { keys: v.keys ?? [], aiDismissedAt: v.aiDismissedAt } : { keys: [] };
+        dismissedMemory.set(day, next);
+        if (live) setDismissState(next);
       })
-      .catch(() => live && setDismissed([]));
+      .catch(() => {
+        if (live && !cached) setDismissState({ keys: [] });
+      });
     return () => {
       live = false;
     };
   }, [day]);
+  const aiDismissed =
+    dismissState.keys.includes("ai-daily") &&
+    (!aiItem?.generatedAt || !dismissState.aiDismissedAt || aiItem.generatedAt <= dismissState.aiDismissedAt);
   const combined = [...(aiItem ? [aiItem] : []), ...all, ...(bodyItem ? [bodyItem] : [])];
-  const items = dismissed ? combined.filter((it) => !dismissed.includes(it.key)) : combined;
+  const items = combined.filter((it) => (it.key === "ai-daily" ? !aiDismissed : !dismissState.keys.includes(it.key)));
   const n = items.length;
-  if (!n || dismissed === null) return null;
+  if (!n) return null;
   const several = n > 1;
   const at = 0;
   const tallest = Math.max(0, ...heights);
   const dismiss = () => {
     haptic.tap();
-    const keys = [...dismissed, items[at].key];
-    setDismissed(keys);
+    const key = items[at].key;
+    const keys = dismissState.keys.includes(key) ? dismissState.keys : [...dismissState.keys, key];
+    const aiDismissedAt = key === "ai-daily" ? Date.now() : dismissState.aiDismissedAt;
+    const next: DismissState = { keys, aiDismissedAt };
+    dismissedMemory.set(day, next);
+    setDismissState(next);
     setHeights([]);
-    AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify({ day, keys })).catch(() => {});
+    AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify({ day, ...next })).catch(() => {});
   };
   return (
-    <Animated.View entering={FadeIn.duration(200)} layout={LinearTransition.duration(200)} accessibilityLabel={t("insights.label")} className={cn(className, several && "pb-2")}>
+    <Animated.View entering={FadeIn.duration(180)} accessibilityLabel={t("insights.label")} className={cn(className, several && "pb-2")}>
       {several && <View accessibilityElementsHidden className="absolute inset-x-5 bottom-0 h-8 rounded-b-2xl bg-card-peek" />}
       {/* The reference app's card: text inset 20 px, the counter pill 8 px from the top and right corner (spec §11 F6). */}
       <View className={`${CARD_CLASS} p-5 pr-12`} style={shadow}>

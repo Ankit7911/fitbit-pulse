@@ -282,7 +282,7 @@ function Trend({ points, p }: { points: TrendPoint[]; p: TrendChartProps }) {
                       r.value === null || !r.fill ? null : (
                         // CapBar: a fade from the bar's colour to 50 % at the floor, with a 2 px solid cap on top.
                         <Group key={r.date} opacity={r.fillOpacity} clip={{ x: xs[i] - bw / 2, y: 0, width: bw, height: y1 }}>
-                          <RoundedRect x={xs[i] - bw / 2} y={y(r.value)} width={bw} height={y1 - y(r.value) + 4} r={4}>
+                          <RoundedRect x={xs[i] - bw / 2} y={y(r.value)} width={bw} height={y1 - y(r.value) + 2} r={2}>
                             <LinearGradient start={vec(0, y(r.value))} end={vec(0, y1)} colors={[r.fill, alpha(r.fill, 0.5)]} />
                           </RoundedRect>
                           <RoundedRect x={xs[i] - bw / 2} y={y(r.value)} width={bw} height={Math.min(2, y1 - y(r.value))} r={2} color={r.fill} />
@@ -297,8 +297,8 @@ function Trend({ points, p }: { points: TrendPoint[]; p: TrendChartProps }) {
                         // An outline distinguishes a missing breakdown from a coloured part.
                         return (
                           <Group key={r.date} opacity={r.fillOpacity} clip={{ x: xs[i] - bw / 2 - 1, y: 0, width: bw + 2, height: y1 }}>
-                            <RoundedRect x={xs[i] - bw / 2} y={y(r.value)} width={bw} height={y1 - y(r.value) + 3} r={3} color={alpha(c.foreground, 0.04)} />
-                            <RoundedRect x={xs[i] - bw / 2} y={y(r.value)} width={bw} height={y1 - y(r.value) + 3} r={3} color={UNSPLIT} style="stroke" strokeWidth={1}>
+                            <RoundedRect x={xs[i] - bw / 2} y={y(r.value)} width={bw} height={y1 - y(r.value) + 2} r={2} color={alpha(c.foreground, 0.04)} />
+                            <RoundedRect x={xs[i] - bw / 2} y={y(r.value)} width={bw} height={y1 - y(r.value) + 2} r={2} color={UNSPLIT} style="stroke" strokeWidth={1}>
                               <DashPathEffect intervals={[3, 2]} />
                             </RoundedRect>
                           </Group>
@@ -314,7 +314,7 @@ function Trend({ points, p }: { points: TrendPoint[]; p: TrendChartProps }) {
                             base = top;
                             if (v <= 0) return null;
                             // Only the top part is rounded, as the web rounds the bar that carries the label.
-                            return <RoundedRect key={s.key} x={xs[i] - bw / 2} y={rect.y} width={bw} height={rect.h + (k === p.stack!.length - 1 ? 3 : 0)} r={k === p.stack!.length - 1 ? 3 : 0} color={css(s.color)} />;
+                            return <RoundedRect key={s.key} x={xs[i] - bw / 2} y={rect.y} width={bw} height={rect.h + (k === p.stack!.length - 1 ? 2 : 0)} r={k === p.stack!.length - 1 ? 2 : 0} color={css(s.color)} />;
                           })}
                         </Group>
                       );

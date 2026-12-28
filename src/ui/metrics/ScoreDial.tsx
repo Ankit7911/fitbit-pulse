@@ -225,7 +225,7 @@ export function ScoreDial(props: ScoreDialProps) {
                 d={arcPath(rad, rad, fillR, ARC_FROM, ARC_FROM + ARC_SWEEP)}
                 stroke={css(r.color)}
                 strokeWidth={s.ring}
-                strokeLinecap="round"
+                strokeLinecap="butt"
                 fill="none"
                 strokeDasharray={[arcLen, arcLen]}
                 animatedProps={animatedFillProps}

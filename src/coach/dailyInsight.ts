@@ -32,7 +32,7 @@ export async function getAiDailyInsight(
       const validText = cached.day === day && typeof cached.title === "string" && typeof cached.body === "string" && cached.body.trim();
       const fresh = !isToday || (typeof cached.generatedAt === "number" && Date.now() - cached.generatedAt < REFRESH_INTERVAL_MS);
       if (validText && fresh) {
-        return { key: "ai-daily", title: cached.title!, body: cached.body!, href: "/coach" };
+        return { key: "ai-daily", title: cached.title!, body: cached.body!, href: "/coach", generatedAt: cached.generatedAt };
       }
     }
 
@@ -61,9 +61,10 @@ export async function getAiDailyInsight(
     const body = typeof parsed.body === "string" && parsed.body.trim() ? parsed.body.trim() : "";
     if (!body) return null;
 
-    const payload: CachedInsight = { day, title, body, generatedAt: Date.now() };
+    const generatedAt = Date.now();
+    const payload: CachedInsight = { day, title, body, generatedAt };
     await AsyncStorage.setItem(cacheKey, JSON.stringify(payload)).catch(() => {});
-    return { key: "ai-daily", title, body, href: "/coach" };
+    return { key: "ai-daily", title, body, href: "/coach", generatedAt };
   } catch {
     return null;
   }

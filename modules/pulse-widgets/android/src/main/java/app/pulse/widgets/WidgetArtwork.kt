@@ -144,7 +144,7 @@ internal class WidgetArtwork(base: Context, private val night: Boolean) {
     }
     val progress = metric?.optDouble("progress", Double.NaN) ?: Double.NaN
     if (valid && progress.isFinite() && progress > 0) {
-      stroke.color = dataColor(metric); stroke.strokeWidth = 6.8f * k; stroke.strokeCap = Paint.Cap.ROUND
+      stroke.color = dataColor(metric); stroke.strokeWidth = 6.8f * k; stroke.strokeCap = Paint.Cap.BUTT
       c.drawArc(oval, -90f, 360f * (progress.coerceIn(0.0, 100.0).toFloat() / 100f), false, stroke)
     }
     if (tLow.isFinite()) {

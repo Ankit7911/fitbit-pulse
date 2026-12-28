@@ -49,8 +49,8 @@ export const CalorieBalanceChart = memo(function CalorieBalanceChart({ summary, 
               {active && <DashedLine x1={centers[ai]} x2={centers[ai]} y1={y0} y2={y1} color={c["chart-cursor"]} />}
               {data.map((d, i) => (
                 <Group key={i}>
-                  {d.kcalIn !== null && d.zone && d.kcalIn > 0 && <RoundedRect x={centers[i] - bw - 1} y={y(d.kcalIn)} width={bw} height={y1 - y(d.kcalIn)} r={3} color={css(DATA_COLORS[ZONE_TOKEN[d.zone]].css)} />}
-                  {d.kcalOut !== null && d.kcalOut > 0 && <RoundedRect x={centers[i] + 1} y={y(d.kcalOut)} width={bw} height={y1 - y(d.kcalOut)} r={3} color={alpha(c.foreground, 0.28)} />}
+                  {d.kcalIn !== null && d.zone && d.kcalIn > 0 && <RoundedRect x={centers[i] - bw - 1} y={y(d.kcalIn)} width={bw} height={y1 - y(d.kcalIn)} r={2} color={css(DATA_COLORS[ZONE_TOKEN[d.zone]].css)} />}
+                  {d.kcalOut !== null && d.kcalOut > 0 && <RoundedRect x={centers[i] + 1} y={y(d.kcalOut)} width={bw} height={y1 - y(d.kcalOut)} r={2} color={alpha(c.foreground, 0.28)} />}
                 </Group>
               ))}
             </PlotCanvas>
