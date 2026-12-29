@@ -141,7 +141,7 @@ object TileArtwork {
     cy: Float,
     r: Float,
     progress: Float,
-    color: Int,
+    ringColor: Int,
     value: String,
     unit: String,
     label: String,
@@ -153,7 +153,7 @@ object TileArtwork {
     val trackP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       style = Paint.Style.STROKE
       strokeWidth = strokeW
-      color = TRACK
+      setColor(TRACK)
     }
     val oval = RectF(cx - r, cy - r, cx + r, cy + r)
     c.drawArc(oval, -90f, 360f, false, trackP)
@@ -164,7 +164,7 @@ object TileArtwork {
       val rangeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = strokeW
-        this.color = FG
+        setColor(FG)
         alpha = 65
       }
       if (sweepDeg > 0f) c.drawArc(oval, startDeg, sweepDeg, false, rangeP)
@@ -195,7 +195,7 @@ object TileArtwork {
         quadTo(px(rIn, a0), py(rIn, a0), px(rIn + corner, a0), py(rIn + corner, a0))
         close()
       }
-      val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
+      val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; setColor(ringColor) }
       c.drawPath(arcPath, fillP)
     }
 
@@ -205,7 +205,7 @@ object TileArtwork {
       val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 3.5f
-        this.color = FG
+        setColor(FG)
       }
       c.drawLine(
         (cx + (r - strokeW / 2f - 1f) * cos(rad)).toFloat(),
@@ -465,7 +465,7 @@ object TileArtwork {
     c.drawCircle(w / 2f + 10f, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (page == 1) FG else TRACK })
   }
 
-  private fun drawHeart(c: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+  private fun drawHeart(c: Canvas, cx: Float, cy: Float, size: Float, heartColor: Int) {
     val r = size / 2f
     val p = Path().apply {
       moveTo(cx, cy + r * 0.85f)
@@ -473,7 +473,7 @@ object TileArtwork {
       cubicTo(cx + r * 1.1f, cy - r * 0.95f, cx + r * 1.4f, cy + r * 0.05f, cx, cy + r * 0.85f)
       close()
     }
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL })
+    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { setColor(heartColor); style = Paint.Style.FILL })
   }
 
   private fun metricDisplay(m: JSONObject?, defaultUnit: String): Pair<String, String> {
