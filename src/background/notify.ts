@@ -1,6 +1,7 @@
 // Local notifications through expo-notifications (SDK 57): the "Pulse" channel, the Android 13+ POST_NOTIFICATIONS
 // request, sending one now, the daily check-in schedule and the bedtime reminder's. No push server: every notification is composed on the
 // phone. No React in here, so the background task can import it; the tap → screen hook is in links.ts.
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { i18n } from "@/i18n/config";
@@ -116,16 +117,31 @@ export async function cancelBedtime(): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(BEDTIME_ID).catch(() => {});
 }
 
-const LIVE_HR_CHANNEL_ID = "pulse.live_hr";
+const LIVE_HR_CHANNEL_ID = "pulse.live_hr.v2";
 const LIVE_HR_ID = "pulse.live_hr";
+const LIVE_HR_ENABLED_KEY = "pulse.liveHr.notification";
+let liveHrEnabledCache: boolean | null = null;
 let liveHrChannel: Promise<void> | null = null;
+
+export async function getLiveHrNotificationEnabled(): Promise<boolean> {
+  if (liveHrEnabledCache !== null) return liveHrEnabledCache;
+  const v = await AsyncStorage.getItem(LIVE_HR_ENABLED_KEY).catch(() => null);
+  liveHrEnabledCache = v !== "0";
+  return liveHrEnabledCache;
+}
+
+export async function setLiveHrNotificationEnabled(on: boolean): Promise<void> {
+  liveHrEnabledCache = on;
+  await AsyncStorage.setItem(LIVE_HR_ENABLED_KEY, on ? "1" : "0").catch(() => {});
+  if (!on) await dismissLiveHrNotification();
+}
 
 function ensureLiveHrChannel(): Promise<void> {
   liveHrChannel ??=
     Platform.OS === "android"
       ? Notifications.setNotificationChannelAsync(LIVE_HR_CHANNEL_ID, {
           name: "Live Heart Rate",
-          importance: Notifications.AndroidImportance.LOW,
+          importance: Notifications.AndroidImportance.DEFAULT,
           sound: null,
           enableVibrate: false,
           showBadge: false,
@@ -135,6 +151,7 @@ function ensureLiveHrChannel(): Promise<void> {
 }
 
 export async function showLiveHrNotification(bpm: number, deviceName?: string | null): Promise<void> {
+  if (!(await getLiveHrNotificationEnabled())) return;
   if ((await notificationPermission()) !== "granted") return;
   await ensureLiveHrChannel();
   await Notifications.scheduleNotificationAsync({
@@ -147,7 +164,7 @@ export async function showLiveHrNotification(bpm: number, deviceName?: string | 
       sound: false,
       data: { url: "/health/monitor" },
     },
-    trigger: Platform.OS === "android" ? { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, repeats: false, channelId: LIVE_HR_CHANNEL_ID } : null,
+    trigger: Platform.OS === "android" ? { channelId: LIVE_HR_CHANNEL_ID } : null,
   }).catch(() => {});
 }
 

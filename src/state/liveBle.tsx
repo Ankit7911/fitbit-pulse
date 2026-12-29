@@ -139,7 +139,7 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
             }
           } catch {}
         }
-        if (s.t - lastNotifPush >= 4000) {
+        if (lastNotifPush === 0 || s.t - lastNotifPush >= 4000) {
           lastNotifPush = s.t;
           void showLiveHrNotification(s.bpm, liveBle.getSnapshot().device?.name);
         }

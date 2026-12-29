@@ -11,7 +11,7 @@ import { isBatteryOptimizationEnabledAsync } from "expo-battery";
 import { applyBedtime } from "@/background/alerts";
 import { DEEP_LINK, formatTime, parseTime, recoveryBody } from "@/background/decide";
 import { readLog, type RunLogEntry } from "@/background/log";
-import { askNotificationPermission, notificationPermission, sendNow, type NotificationPermission } from "@/background/notify";
+import { askNotificationPermission, getLiveHrNotificationEnabled, notificationPermission, sendNow, setLiveHrNotificationEnabled, type NotificationPermission } from "@/background/notify";
 import { sendTestNutritionNudge } from "@/background/nutritionNudge";
 import { BEDTIME_LEADS, DEFAULT_SETTINGS, readSettings, writeSettings, type BackgroundSettings } from "@/background/settings";
 import type { BedtimeReminder } from "@/background/smart";
@@ -265,6 +265,16 @@ function NotificationsCard({ s, timeZone }: { s: Prefs; timeZone: string }) {
     await s.update(patch);
     setNext(await applyBedtime(store, timeZone));
   };
+  const [liveHrNotif, setLiveHrNotif] = useState(true);
+  useEffect(() => {
+    void getLiveHrNotificationEnabled().then(setLiveHrNotif);
+  }, []);
+  const setLiveHr = async (on: boolean) => {
+    if (await allowed(on)) {
+      setLiveHrNotif(on);
+      await setLiveHrNotificationEnabled(on);
+    }
+  };
   const test = async () => {
     if (!(await allowed(true))) return;
     const ok = await sendNow({ title: t("notif.testTitle"), body: t("notif.testBody", { body: recoveryBody(78) }), url: DEEP_LINK.notifications });
@@ -288,6 +298,13 @@ function NotificationsCard({ s, timeZone }: { s: Prefs; timeZone: string }) {
       <SwitchRow rule={false} label={t("notif.recoveryReady")} hint={t("notif.recoveryReadyHint")} value={s.settings.recoveryReady} onChange={(v) => void set("recoveryReady", v)} disabled={denied} />
       <SwitchRow label={t("notif.cantSync")} hint={t("notif.cantSyncHint")} value={s.settings.cantSync} onChange={(v) => void set("cantSync", v)} disabled={denied} />
       <SwitchRow label={t("notif.strainTarget")} hint={t("notif.strainTargetHint")} value={s.settings.strainTarget} onChange={(v) => void set("strainTarget", v)} disabled={denied} />
+      <SwitchRow
+        label="Live heart rate"
+        hint="Show your live BPM in the notification panel while connected over Bluetooth."
+        value={liveHrNotif}
+        onChange={(v) => void setLiveHr(v)}
+        disabled={denied}
+      />
       <SwitchRow
         label={t("notif.healthMonitor")}
         hint={t("notif.healthMonitorHint")}
