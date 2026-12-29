@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryCtx } from "@/queries/ctx";
 import { storedRecentHeartRate } from "@/health/live";
 import { getHome } from "@/queries/home";
+import { hmm } from "@/lib/format";
 import { reportError } from "@/lib/telemetry";
 import { SOURCE_KEY } from "@/state/source";
 import { buildWidgetSnapshot } from "./model";
@@ -21,9 +22,15 @@ export function refreshWidgets(ctx: QueryCtx, source: "health_connect" | "demo",
     const epoch = opts.epoch ?? await widgetEpoch();
     // A headless run may finish after the user reset Pulse or changed source in another runtime.
     if ((await AsyncStorage.getItem(SOURCE_KEY)) !== source || !(await ctx.store.getProfile())) return;
-    const [home, reading] = await Promise.all([getHome(ctx.today, ctx), storedRecentHeartRate(ctx.store).catch(() => undefined)]);
+    const [home, reading, scoreRow] = await Promise.all([
+      getHome(ctx.today, ctx),
+      storedRecentHeartRate(ctx.store).catch(() => undefined),
+      ctx.store.getScores(ctx.today).catch(() => null),
+    ]);
     if (mine !== generation) return;
-    const snapshot = buildWidgetSnapshot(home, { timeZone: ctx.timeZone, generatedAt: ctx.now, lastSyncTs: ctx.sync.lastSyncTs, source }, reading);
+    const asleepMin = scoreRow?.sleep?.main?.asleepMin ?? null;
+    const sleepDuration = asleepMin && asleepMin > 0 ? `${hmm(asleepMin)} h` : null;
+    const snapshot = buildWidgetSnapshot(home, { timeZone: ctx.timeZone, generatedAt: ctx.now, lastSyncTs: ctx.sync.lastSyncTs, source, sleepDuration }, reading);
     if ((await AsyncStorage.getItem(SOURCE_KEY)) !== source) return;
     await publishSnapshot(JSON.stringify(snapshot), epoch);
   }).catch((e: unknown) => {

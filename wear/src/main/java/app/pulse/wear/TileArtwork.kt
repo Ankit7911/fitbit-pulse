@@ -2,506 +2,481 @@ package app.pulse.wear
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
+import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RadialGradient
-import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
-import android.text.TextPaint
-import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
 
 object TileArtwork {
-  private const val SIZE = 480
-  private const val BG_INNER = 0xFF0E141C.toInt()
-  private const val BG_OUTER = 0xFF050709.toInt()
-  private const val TRACK = 0xFF232A33.toInt()
-  private const val CARD_FILL = 0xFF141A22.toInt()
-  private const val CARD_BORDER = 0xFF26313E.toInt()
-  private const val FG = 0xFFFFFFFF.toInt()
-  private const val MUTED = 0xFF8C97A4.toInt()
-  private const val SLEEP_BLUE = 0xFF7CA9FA.toInt()
-  private const val STRAIN_BLUE = 0xFF0095FF.toInt()
-  private const val REC_GREEN = 0xFF16C75A.toInt()
-  private const val REC_YELLOW = 0xFFF5C518.toInt()
-  private const val REC_RED = 0xFFF23030.toInt()
-  private const val HEART_RED = 0xFFFF3B4E.toInt()
+    private const val SIZE = 480
 
-  private val boldFace = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-  private val mediumFace = Typeface.create("sans-serif", Typeface.BOLD)
+    private val BG_COLOR = Color.BLACK
+    private val TRACK_COLOR = Color.parseColor("#232A33")
+    private val DIVIDER_COLOR = Color.parseColor("#222831")
+    private val TEXT_PRIMARY = Color.WHITE
+    private val TEXT_SECONDARY = Color.parseColor("#9BA3AE")
+    private val TEXT_MUTED = Color.parseColor("#6E7784")
 
-  fun render(snapshot: JSONObject?, liveHr: Pair<Int, Long>?, page: Int): Bitmap {
-    val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val w = SIZE.toFloat()
-    val h = SIZE.toFloat()
+    private val RECOVERY_GREEN = Color.parseColor("#16C75A")
+    private val RECOVERY_YELLOW = Color.parseColor("#F5C518")
+    private val RECOVERY_RED = Color.parseColor("#F23030")
+    private val SLEEP_BLUE = Color.parseColor("#7CA9FA")
+    private val STRAIN_BLUE = Color.parseColor("#0095FF")
+    private val HEART_RED = Color.parseColor("#F23030")
+    private val STEPS_TEAL = Color.parseColor("#2DD4BF")
+    private val CALORIES_ORANGE = Color.parseColor("#FB923C")
+    private val ENERGY_GREEN = Color.parseColor("#22C55E")
 
-    // Circular watch background with subtle center glow
-    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      shader = RadialGradient(w / 2f, h * 0.42f, w * 0.56f, BG_INNER, BG_OUTER, Shader.TileMode.CLAMP)
-    }
-    c.drawRect(0f, 0f, w, h, bgPaint)
+    fun render(snapshot: JSONObject?, liveHr: Pair<Int, Long>?, page: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(BG_COLOR)
 
-    drawHeader(c, w)
-
-    if (page == 1) {
-      drawSecondaryPage(c, snapshot, liveHr, w)
-    } else {
-      drawPrimaryPage(c, snapshot, liveHr, w)
-    }
-
-    drawPageDots(c, page, w)
-    return bmp
-  }
-
-  private fun drawHeader(c: Canvas, w: Float) {
-    // Crisp ECG / Pulse mark at top center
-    val cx = w / 2f
-    val y = 52f
-    val p = Path().apply {
-      moveTo(cx - 17f, y)
-      lineTo(cx - 9f, y)
-      lineTo(cx - 5f, y + 8f)
-      lineTo(cx + 1f, y - 10f)
-      lineTo(cx + 6f, y + 6f)
-      lineTo(cx + 10f, y)
-      lineTo(cx + 17f, y)
-    }
-    val markP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      style = Paint.Style.STROKE
-      strokeWidth = 2.6f
-      strokeCap = Paint.Cap.ROUND
-      strokeJoin = Paint.Join.ROUND
-      color = FG
-    }
-    c.drawPath(p, markP)
-
-    val todayP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = FG
-      textSize = 15f
-      typeface = mediumFace
-      letterSpacing = 0.24f
-      textAlign = Paint.Align.CENTER
-    }
-    c.drawText("TODAY", cx, 84f, todayP)
-  }
-
-  private fun drawPrimaryPage(c: Canvas, snapshot: JSONObject?, liveHr: Pair<Int, Long>?, w: Float) {
-    val metrics = snapshot?.optJSONObject("metrics")
-    val sleep = metrics?.optJSONObject("sleep")
-    val recovery = metrics?.optJSONObject("recovery")
-    val strain = metrics?.optJSONObject("strain")
-    val hr = metrics?.optJSONObject("heart_rate")
-
-    val ringY = 182f
-    val ringR = 56f
-    val xs = floatArrayOf(102f, 240f, 378f)
-
-    // 1. Sleep Ring
-    val sleepVal = metricDisplay(sleep, "%")
-    val sleepProg = metricProgress(sleep)
-    drawRing(c, xs[0], ringY, ringR, sleepProg, SLEEP_BLUE, sleepVal.first, sleepVal.second, "SLEEP", icon = "moon", targetLow = Double.NaN, targetHigh = Double.NaN)
-
-    // 2. Recovery Ring
-    val recVal = metricDisplay(recovery, "%")
-    val recProg = metricProgress(recovery)
-    val recNum = recovery?.optDouble("value", Double.NaN) ?: Double.NaN
-    val recColor = when {
-      !recNum.isFinite() -> REC_GREEN
-      recNum >= 67.0 -> REC_GREEN
-      recNum >= 34.0 -> REC_YELLOW
-      else -> REC_RED
-    }
-    drawRing(c, xs[1], ringY, ringR, recProg, recColor, recVal.first, recVal.second, "RECOVERY", icon = "pulse", targetLow = Double.NaN, targetHigh = Double.NaN)
-
-    // 3. Strain Ring
-    val strainVal = metricDisplay(strain, "")
-    val strainProg = metricProgress(strain)
-    val tLow = strain?.optDouble("targetLow", Double.NaN) ?: Double.NaN
-    val tHigh = strain?.optDouble("targetHigh", Double.NaN) ?: Double.NaN
-    drawRing(c, xs[2], ringY, ringR, strainProg, STRAIN_BLUE, strainVal.first, strainVal.second, "STRAIN", icon = "dumbbell", targetLow = tLow, targetHigh = tHigh)
-
-    // Bottom Heart Rate Pill Card
-    drawHeartRatePill(c, hr, liveHr, w)
-  }
-
-  private fun drawRing(
-    c: Canvas,
-    cx: Float,
-    cy: Float,
-    r: Float,
-    progress: Float,
-    ringColor: Int,
-    value: String,
-    unit: String,
-    label: String,
-    icon: String,
-    targetLow: Double,
-    targetHigh: Double,
-  ) {
-    val strokeW = 10.5f
-    val trackP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      style = Paint.Style.STROKE
-      strokeWidth = strokeW
-      setColor(TRACK)
-    }
-    val oval = RectF(cx - r, cy - r, cx + r, cy + r)
-    c.drawArc(oval, -90f, 360f, false, trackP)
-
-    if (targetLow.isFinite() && targetHigh.isFinite() && targetHigh >= targetLow) {
-      val startDeg = -90f + 360f * (targetLow.coerceIn(0.0, 100.0).toFloat() / 100f)
-      val sweepDeg = 360f * ((targetHigh.coerceIn(0.0, 100.0) - targetLow.coerceIn(0.0, 100.0)).toFloat() / 100f)
-      val rangeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = strokeW
-        setColor(FG)
-        alpha = 65
-      }
-      if (sweepDeg > 0f) c.drawArc(oval, startDeg, sweepDeg, false, rangeP)
-    }
-
-    if (progress > 0f) {
-      val sweep = 360f * (progress.coerceIn(0f, 100f) / 100f)
-      val rOut = r + strokeW / 2f
-      val rIn = r - strokeW / 2f
-      val corner = min(3.2f, strokeW * 0.30f)
-      val a0 = -90f
-      val a1 = a0 + sweep
-      val daOut = min(sweep * 0.45f, Math.toDegrees((corner / rOut).toDouble()).toFloat())
-      val daIn = min(sweep * 0.45f, Math.toDegrees((corner / rIn).toDouble()).toFloat())
-      fun px(rad: Float, deg: Float) = cx + rad * cos(Math.toRadians(deg.toDouble())).toFloat()
-      fun py(rad: Float, deg: Float) = cy + rad * sin(Math.toRadians(deg.toDouble())).toFloat()
-      val ovalOut = RectF(cx - rOut, cy - rOut, cx + rOut, cy + rOut)
-      val ovalIn = RectF(cx - rIn, cy - rIn, cx + rIn, cy + rIn)
-      val arcPath = Path().apply {
-        moveTo(px(rIn + corner, a0), py(rIn + corner, a0))
-        lineTo(px(rOut - corner, a0), py(rOut - corner, a0))
-        quadTo(px(rOut, a0), py(rOut, a0), px(rOut, a0 + daOut), py(rOut, a0 + daOut))
-        arcTo(ovalOut, a0 + daOut, (sweep - 2f * daOut).coerceAtLeast(0f), false)
-        quadTo(px(rOut, a1), py(rOut, a1), px(rOut - corner, a1), py(rOut - corner, a1))
-        lineTo(px(rIn + corner, a1), py(rIn + corner, a1))
-        quadTo(px(rIn, a1), py(rIn, a1), px(rIn, a1 - daIn), py(rIn, a1 - daIn))
-        arcTo(ovalIn, a1 - daIn, -(sweep - 2f * daIn).coerceAtLeast(0f), false)
-        quadTo(px(rIn, a0), py(rIn, a0), px(rIn + corner, a0), py(rIn + corner, a0))
-        close()
-      }
-      val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; setColor(ringColor) }
-      c.drawPath(arcPath, fillP)
-    }
-
-    if (targetLow.isFinite()) {
-      val tMid = if (targetHigh.isFinite()) (targetLow + targetHigh) / 2.0 else targetLow
-      val rad = Math.toRadians(-90.0 + 360.0 * (tMid.coerceIn(0.0, 100.0) / 100.0))
-      val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 3.5f
-        setColor(FG)
-      }
-      c.drawLine(
-        (cx + (r - strokeW / 2f - 1f) * cos(rad)).toFloat(),
-        (cy + (r - strokeW / 2f - 1f) * sin(rad)).toFloat(),
-        (cx + (r + strokeW / 2f + 1f) * cos(rad)).toFloat(),
-        (cy + (r + strokeW / 2f + 1f) * sin(rad)).toFloat(),
-        tickP,
-      )
-    }
-
-    // Small icon inside top of ring
-    drawMiniIcon(c, icon, cx, cy - 26f)
-
-    // Value + Unit centered
-    val valP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      this.color = if (value == "--") MUTED else FG
-      textSize = 31f
-      typeface = boldFace
-    }
-    val unitP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      this.color = if (value == "--") MUTED else FG
-      textSize = 18f
-      typeface = mediumFace
-    }
-    val vw = valP.measureText(value)
-    val uw = if (unit.isNotEmpty() && value != "--") unitP.measureText(unit) + 1.5f else 0f
-    val startX = cx - (vw + uw) / 2f
-    val bounds = Rect().also { valP.getTextBounds("0", 0, 1, it) }
-    val baseY = cy + 6f - (bounds.top + bounds.bottom) / 2f
-    c.drawText(value, startX, baseY, valP)
-    if (uw > 0f) c.drawText(unit, startX + vw + 1.5f, baseY, unitP)
-
-    // Label below value inside ring
-    val lblP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      this.color = MUTED
-      textSize = 11f
-      typeface = mediumFace
-      letterSpacing = 0.08f
-      textAlign = Paint.Align.CENTER
-    }
-    c.drawText(label, cx, cy + 31f, lblP)
-  }
-
-  private fun drawMiniIcon(c: Canvas, kind: String, cx: Float, cy: Float) {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = 0xFFB8C2CE.toInt()
-      style = Paint.Style.FILL
-    }
-    when (kind) {
-      "moon" -> {
-        val path = Path().apply {
-          addCircle(cx, cy, 7.5f, Path.Direction.CW)
-        }
-        val cut = Path().apply {
-          addCircle(cx + 3.2f, cy - 2.2f, 6.2f, Path.Direction.CW)
-        }
-        path.op(cut, Path.Op.DIFFERENCE)
-        c.drawPath(path, p)
-      }
-      "pulse" -> {
-        val stroke = Paint(p).apply {
-          style = Paint.Style.STROKE
-          strokeWidth = 2.0f
-          strokeCap = Paint.Cap.ROUND
-          strokeJoin = Paint.Join.ROUND
-        }
-        val path = Path().apply {
-          moveTo(cx - 8f, cy)
-          lineTo(cx - 4f, cy)
-          lineTo(cx - 1.5f, cy + 4.5f)
-          lineTo(cx + 1.5f, cy - 5.5f)
-          lineTo(cx + 4f, cy + 3f)
-          lineTo(cx + 6f, cy)
-          lineTo(cx + 8f, cy)
-        }
-        c.drawPath(path, stroke)
-      }
-      "dumbbell" -> {
-        c.drawRoundRect(RectF(cx - 9f, cy - 4.5f, cx - 5.5f, cy + 4.5f), 1.5f, 1.5f, p)
-        c.drawRoundRect(RectF(cx + 5.5f, cy - 4.5f, cx + 9f, cy + 4.5f), 1.5f, 1.5f, p)
-        c.drawRect(cx - 5.5f, cy - 1.5f, cx + 5.5f, cy + 1.5f, p)
-      }
-    }
-  }
-
-  private fun drawHeartRatePill(c: Canvas, hr: JSONObject?, liveHr: Pair<Int, Long>?, w: Float) {
-    val rect = RectF(66f, 286f, w - 66f, 388f)
-    val radius = 44f
-    c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CARD_FILL })
-    c.drawRoundRect(
-      rect,
-      radius,
-      radius,
-      Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.5f
-        color = CARD_BORDER
-      },
-    )
-
-    // Red heart on left
-    val hx = rect.left + 32f
-    val hy = rect.centerY()
-    drawHeart(c, hx, hy, 18f, HEART_RED)
-
-    // HEART RATE label + BPM value
-    val textLeft = hx + 26f
-    val titleP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = MUTED
-      textSize = 11.5f
-      typeface = mediumFace
-      letterSpacing = 0.12f
-    }
-    c.drawText("HEART RATE", textLeft, rect.top + 35f, titleP)
-
-    val liveBpm = liveHr?.first
-    val storedValid = hr != null && !hr.isNull("value") && hr.optDouble("value", Double.NaN).isFinite()
-    val bpmText = when {
-      liveBpm != null && liveBpm > 0 -> liveBpm.toString()
-      storedValid -> hr!!.optString("display", "--")
-      else -> "--"
-    }
-    val bpmP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = if (bpmText == "--") MUTED else FG
-      textSize = 36f
-      typeface = boldFace
-    }
-    val unitP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = MUTED
-      textSize = 17f
-      typeface = mediumFace
-    }
-    val baseY = rect.top + 76f
-    c.drawText(bpmText, textLeft, baseY, bpmP)
-    val bw = bpmP.measureText(bpmText)
-    if (bpmText != "--") c.drawText(" bpm", textLeft + bw, baseY, unitP)
-
-    // Glowing blue sparkline on right half of pill
-    val sx0 = rect.left + 178f
-    val sx1 = rect.right - 26f
-    val sy0 = rect.top + 28f
-    val sy1 = rect.bottom - 24f
-    val samples = extractSamples(hr?.optJSONArray("samples"), liveBpm)
-    if (samples.size >= 2) {
-      val minV = samples.minOrNull() ?: 50f
-      val maxV = max(minV + 10f, samples.maxOrNull() ?: 100f)
-      val lineP = Path()
-      val fillP = Path()
-      var lastX = sx0
-      var lastY = sy1
-      samples.forEachIndexed { i, v ->
-        val x = sx0 + (sx1 - sx0) * (i.toFloat() / (samples.size - 1))
-        val norm = ((v - minV) / (maxV - minV)).coerceIn(0f, 1f)
-        val y = sy1 - norm * (sy1 - sy0)
-        if (i == 0) {
-          lineP.moveTo(x, y)
-          fillP.moveTo(x, sy1)
-          fillP.lineTo(x, y)
+        val metrics = parseMetricsMap(snapshot)
+        if (page == 1) {
+            renderSecondaryPage(canvas, snapshot, metrics)
         } else {
-          val midX = (lastX + x) / 2f
-          lineP.cubicTo(midX, lastY, midX, y, x, y)
-          fillP.cubicTo(midX, lastY, midX, y, x, y)
+            renderPrimaryPage(canvas, snapshot, metrics, liveHr)
         }
-        lastX = x
-        lastY = y
-      }
-      fillP.lineTo(lastX, sy1)
-      fillP.close()
-
-      val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(0f, sy0, 0f, sy1, 0x55189EFF, 0x00189EFF, Shader.TileMode.CLAMP)
-      }
-      c.drawPath(fillP, shade)
-
-      val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2.6f
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-        color = STRAIN_BLUE
-      }
-      c.drawPath(lineP, stroke)
-
-      // White endpoint dot
-      c.drawCircle(lastX, lastY, 4.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FG })
-    }
-  }
-
-  private fun drawSecondaryPage(c: Canvas, snapshot: JSONObject?, liveHr: Pair<Int, Long>?, w: Float) {
-    val metrics = snapshot?.optJSONObject("metrics")
-    val steps = metrics?.optJSONObject("steps")?.optString("display", "--") ?: "--"
-    val cals = metrics?.optJSONObject("calories")?.optString("display", "--") ?: "--"
-    val strain = metrics?.optJSONObject("strain")
-    val tLow = strain?.optDouble("targetLow", Double.NaN) ?: Double.NaN
-    val tHigh = strain?.optDouble("targetHigh", Double.NaN) ?: Double.NaN
-    val targetStr = if (tLow.isFinite() && tHigh.isFinite()) {
-      "${String.format(Locale.US, "%.1f", tLow * 0.21)}–${String.format(Locale.US, "%.1f", tHigh * 0.21)}"
-    } else "--"
-
-    val syncTs = snapshot?.optLong("lastSyncTs", 0L) ?: 0L
-    val syncLabel = if (syncTs > 0L) {
-      "Synced ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(syncTs * 1000L))}"
-    } else if (liveHr != null) {
-      "Live Bluetooth"
-    } else {
-      "Open app on phone to sync"
+        drawPageDots(canvas, activePage = if (page == 1) 1 else 0)
+        return bitmap
     }
 
-    drawStatBox(c, RectF(74f, 126f, w / 2f - 6f, 232f), "STEPS", steps, "")
-    drawStatBox(c, RectF(w / 2f + 6f, 126f, w - 74f, 232f), "CALORIES", cals, "kcal")
-    drawStatBox(c, RectF(74f, 246f, w - 74f, 344f), "STRAIN TARGET", targetStr, "")
-
-    val syncP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = MUTED
-      textSize = 13f
-      typeface = mediumFace
-      textAlign = Paint.Align.CENTER
+    private fun parseMetricsMap(snapshot: JSONObject?): Map<String, JSONObject> {
+        val arr = snapshot?.optJSONArray("metrics") ?: return emptyMap()
+        val map = HashMap<String, JSONObject>(arr.length())
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val key = item.optString("key", "")
+            if (key.isNotEmpty()) {
+                map[key] = item
+            }
+        }
+        return map
     }
-    c.drawText(syncLabel, w / 2f, 384f, syncP)
-  }
 
-  private fun drawStatBox(c: Canvas, rect: RectF, label: String, value: String, unit: String) {
-    c.drawRoundRect(rect, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CARD_FILL })
-    c.drawRoundRect(
-      rect,
-      22f,
-      22f,
-      Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.2f
-        color = CARD_BORDER
-      },
-    )
-    val lblP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = MUTED
-      textSize = 11f
-      typeface = mediumFace
-      letterSpacing = 0.1f
-      textAlign = Paint.Align.CENTER
+    private fun renderPrimaryPage(
+        canvas: Canvas,
+        snapshot: JSONObject?,
+        metrics: Map<String, JSONObject>,
+        liveHr: Pair<Int, Long>?,
+    ) {
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 16f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.14f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("TODAY", SIZE / 2f, 54f, headerPaint)
+
+        // --- Upper: RECOVERY ---
+        val recObj = metrics["recovery"]
+        val recVal = metricNumber(recObj)
+        val recDisplay = metricDisplay(recObj, suffix = "%")
+        val recProgress = metricProgress(recObj, fallback = recVal?.div(100f))
+        val recBarColor = recoveryColor(recVal?.toInt())
+
+        drawVerticalPillBar(
+            canvas = canvas,
+            x = 132f,
+            top = 86f,
+            width = 18f,
+            height = 68f,
+            progress = recProgress,
+            barColor = recBarColor,
+        )
+
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 15f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.09f
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText("RECOVERY", 166f, 105f, labelPaint)
+
+        val recValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_PRIMARY)
+            textSize = 54f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(recDisplay, 166f, 156f, recValuePaint)
+
+        // Horizontal divider 1
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(DIVIDER_COLOR)
+            strokeWidth = 1.5f
+        }
+        canvas.drawLine(46f, 176f, SIZE - 46f, 176f, dividerPaint)
+
+        // Vertical divider between SLEEP and STRAIN
+        canvas.drawLine(SIZE / 2f, 188f, SIZE / 2f, 308f, dividerPaint)
+
+        // --- Middle Left: SLEEP ---
+        val sleepObj = metrics["sleep"]
+        val sleepVal = metricNumber(sleepObj)
+        val sleepDisplay = metricDisplay(sleepObj, suffix = "%")
+        val sleepProgress = metricProgress(sleepObj, fallback = sleepVal?.div(100f))
+        val sleepDurationRaw = snapshot?.optString("sleepDuration", "")?.trim().orEmpty()
+        val sleepDuration = if (sleepDurationRaw.isNotEmpty() && sleepDurationRaw != "null") {
+            sleepDurationRaw
+        } else {
+            "--"
+        }
+
+        drawVerticalPillBar(
+            canvas = canvas,
+            x = 56f,
+            top = 202f,
+            width = 16f,
+            height = 86f,
+            progress = sleepProgress,
+            barColor = SLEEP_BLUE,
+        )
+        drawMoonIcon(canvas, cx = 92f, cy = 212f, radius = 8f, iconColor = SLEEP_BLUE)
+
+        val colLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 14f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.08f
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText("SLEEP", 108f, 217f, colLabelPaint)
+
+        val colValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_PRIMARY)
+            textSize = 44f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(sleepDisplay, 86f, 266f, colValuePaint)
+
+        val colSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 17f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(sleepDuration, 86f, 294f, colSubPaint)
+
+        // --- Middle Right: STRAIN ---
+        val strainObj = metrics["strain"]
+        val strainVal = metricNumber(strainObj)
+        val strainDisplay = metricDisplay(strainObj, suffix = "")
+        val strainProgress = metricProgress(strainObj, fallback = strainVal?.div(21f))
+
+        drawVerticalPillBar(
+            canvas = canvas,
+            x = 260f,
+            top = 202f,
+            width = 16f,
+            height = 86f,
+            progress = strainProgress,
+            barColor = STRAIN_BLUE,
+        )
+        drawDumbbellIcon(canvas, cx = 296f, cy = 212f, iconColor = STRAIN_BLUE)
+        canvas.drawText("STRAIN", 314f, 217f, colLabelPaint)
+        canvas.drawText(strainDisplay, 290f, 266f, colValuePaint)
+        canvas.drawText("/ 21.0", 290f, 294f, colSubPaint)
+
+        // Horizontal divider 2
+        canvas.drawLine(46f, 320f, SIZE - 46f, 320f, dividerPaint)
+
+        // --- Bottom: HEART RATE ---
+        val hrObj = metrics["heart_rate"]
+        val liveBpm = liveHr?.first?.takeIf { it > 0 }
+        val hrValueText = when {
+            liveBpm != null -> liveBpm.toString()
+            else -> metricDisplay(hrObj, suffix = "")
+        }
+
+        val hrLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 14f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.08f
+            textAlign = Paint.Align.LEFT
+        }
+        val hrLabelText = "HEART RATE"
+        val hrLabelWidth = hrLabelPaint.measureText(hrLabelText)
+        val heartIconWidth = 18f
+        val hrHeaderTotalW = heartIconWidth + 8f + hrLabelWidth
+        val hrHeaderStartX = (SIZE - hrHeaderTotalW) / 2f
+        drawHeartIcon(canvas, cx = hrHeaderStartX + 9f, cy = 348f, heartColor = HEART_RED)
+        canvas.drawText(hrLabelText, hrHeaderStartX + heartIconWidth + 8f, 353f, hrLabelPaint)
+
+        val hrValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_PRIMARY)
+            textSize = 42f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        val hrUnitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.LEFT
+        }
+        val valW = hrValPaint.measureText(hrValueText)
+        val unitText = if (hrValueText == "--") "" else " bpm"
+        val unitW = hrUnitPaint.measureText(unitText)
+        val hrRowStartX = (SIZE - (valW + unitW)) / 2f
+        canvas.drawText(hrValueText, hrRowStartX, 398f, hrValPaint)
+        if (unitText.isNotEmpty()) {
+            canvas.drawText(unitText, hrRowStartX + valW, 396f, hrUnitPaint)
+        }
     }
-    c.drawText(label, rect.centerX(), rect.top + 30f, lblP)
 
-    val valP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = if (value == "--") MUTED else FG
-      textSize = 30f
-      typeface = boldFace
-      textAlign = Paint.Align.CENTER
+    private fun renderSecondaryPage(
+        canvas: Canvas,
+        snapshot: JSONObject?,
+        metrics: Map<String, JSONObject>,
+    ) {
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 16f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.14f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("DAILY STATS", SIZE / 2f, 54f, headerPaint)
+
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(DIVIDER_COLOR)
+            strokeWidth = 1.5f
+        }
+
+        // Row 1: STEPS
+        val stepsObj = metrics["steps"]
+        val stepsVal = metricNumber(stepsObj)
+        val stepsDisplay = metricDisplay(stepsObj, suffix = "")
+        val stepsProgress = metricProgress(stepsObj, fallback = stepsVal?.div(10000f))
+        drawSecondaryRow(
+            canvas = canvas,
+            top = 86f,
+            label = "STEPS",
+            value = stepsDisplay,
+            unit = "",
+            progress = stepsProgress,
+            barColor = STEPS_TEAL,
+        )
+
+        canvas.drawLine(56f, 178f, SIZE - 56f, 178f, dividerPaint)
+
+        // Row 2: CALORIES
+        val calObj = metrics["calories"]
+        val calVal = metricNumber(calObj)
+        val calDisplay = metricDisplay(calObj, suffix = "")
+        val calProgress = metricProgress(calObj, fallback = calVal?.div(2500f))
+        drawSecondaryRow(
+            canvas = canvas,
+            top = 192f,
+            label = "CALORIES",
+            value = calDisplay,
+            unit = if (calDisplay == "--") "" else " kcal",
+            progress = calProgress,
+            barColor = CALORIES_ORANGE,
+        )
+
+        canvas.drawLine(56f, 284f, SIZE - 56f, 284f, dividerPaint)
+
+        // Row 3: ENERGY BANK
+        val ebRaw = if (snapshot != null && snapshot.has("energyBank") && !snapshot.isNull("energyBank")) {
+            snapshot.optInt("energyBank", -1)
+        } else {
+            -1
+        }
+        val ebDisplay = if (ebRaw >= 0) "$ebRaw%" else "--"
+        val ebProgress = if (ebRaw >= 0) (ebRaw / 100f).coerceIn(0f, 1f) else 0f
+        drawSecondaryRow(
+            canvas = canvas,
+            top = 298f,
+            label = "ENERGY BANK",
+            value = ebDisplay,
+            unit = "",
+            progress = ebProgress,
+            barColor = ENERGY_GREEN,
+        )
+
+        // Synced timestamp
+        val syncTs = snapshot?.optLong("lastSyncTs", 0L) ?: 0L
+        val syncText = if (syncTs > 0L) {
+            val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+            "Synced ${fmt.format(Date(syncTs))}"
+        } else {
+            "Waiting for phone sync"
+        }
+        val syncPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_MUTED)
+            textSize = 15f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(syncText, SIZE / 2f, 412f, syncPaint)
     }
-    val text = if (unit.isNotEmpty() && value != "--") "$value $unit" else value
-    c.drawText(text, rect.centerX(), rect.top + 74f, valP)
-  }
 
-  private fun drawPageDots(c: Canvas, page: Int, w: Float) {
-    val cy = 428f
-    val r = 4.5f
-    c.drawCircle(w / 2f - 10f, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (page == 0) FG else TRACK })
-    c.drawCircle(w / 2f + 10f, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (page == 1) FG else TRACK })
-  }
+    private fun drawSecondaryRow(
+        canvas: Canvas,
+        top: Float,
+        label: String,
+        value: String,
+        unit: String,
+        progress: Float,
+        barColor: Int,
+    ) {
+        drawVerticalPillBar(
+            canvas = canvas,
+            x = 104f,
+            top = top + 6f,
+            width = 16f,
+            height = 66f,
+            progress = progress,
+            barColor = barColor,
+        )
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_SECONDARY)
+            textSize = 14f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.08f
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(label, 138f, top + 22f, labelPaint)
 
-  private fun drawHeart(c: Canvas, cx: Float, cy: Float, size: Float, heartColor: Int) {
-    val r = size / 2f
-    val p = Path().apply {
-      moveTo(cx, cy + r * 0.85f)
-      cubicTo(cx - r * 1.4f, cy + r * 0.05f, cx - r * 1.1f, cy - r * 0.95f, cx, cy - r * 0.3f)
-      cubicTo(cx + r * 1.1f, cy - r * 0.95f, cx + r * 1.4f, cy + r * 0.05f, cx, cy + r * 0.85f)
-      close()
+        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_PRIMARY)
+            textSize = 42f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText(value, 138f, top + 68f, valPaint)
+
+        if (unit.isNotEmpty()) {
+            val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                setColor(TEXT_SECONDARY)
+                textSize = 18f
+                textAlign = Paint.Align.LEFT
+            }
+            val valW = valPaint.measureText(value)
+            canvas.drawText(unit, 138f + valW, top + 66f, unitPaint)
+        }
     }
-    c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { setColor(heartColor); style = Paint.Style.FILL })
-  }
 
-  private fun metricDisplay(m: JSONObject?, defaultUnit: String): Pair<String, String> {
-    if (m == null || m.isNull("value") || !m.optDouble("value", Double.NaN).isFinite()) return "--" to ""
-    val d = m.optString("display", "--")
-    val u = m.optString("unit", defaultUnit)
-    return d to u
-  }
+    private fun drawVerticalPillBar(
+        canvas: Canvas,
+        x: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        progress: Float,
+        barColor: Int,
+    ) {
+        val radius = width / 2f
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TRACK_COLOR)
+        }
+        canvas.drawRoundRect(
+            RectF(x, top, x + width, top + height),
+            radius,
+            radius,
+            trackPaint,
+        )
 
-  private fun metricProgress(m: JSONObject?): Float {
-    if (m == null || m.isNull("value") || !m.optDouble("value", Double.NaN).isFinite()) return 0f
-    val p = m.optDouble("progress", Double.NaN)
-    return if (p.isFinite()) p.toFloat() else 0f
-  }
-
-  private fun extractSamples(arr: JSONArray?, liveBpm: Int?): List<Float> {
-    val list = mutableListOf<Float>()
-    if (arr != null) {
-      for (i in 0 until arr.length()) {
-        val v = arr.optDouble(i, Double.NaN)
-        if (v.isFinite() && v > 0) list.add(v.toFloat())
-      }
+        val clamped = progress.coerceIn(0f, 1f)
+        if (clamped > 0f) {
+            val fillH = maxOf(height * clamped, width)
+            val fillTop = (top + height - fillH).coerceAtLeast(top)
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                setColor(barColor)
+            }
+            canvas.drawRoundRect(
+                RectF(x, fillTop, x + width, top + height),
+                radius,
+                radius,
+                fillPaint,
+            )
+        }
     }
-    if (liveBpm != null && liveBpm > 0) {
-      list.add(liveBpm.toFloat())
+
+    private fun drawMoonIcon(canvas: Canvas, cx: Float, cy: Float, radius: Float, iconColor: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(iconColor)
+        }
+        canvas.drawCircle(cx, cy, radius, paint)
+        val cutoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(BG_COLOR)
+        }
+        canvas.drawCircle(cx + radius * 0.45f, cy - radius * 0.25f, radius * 0.85f, cutoutPaint)
     }
-    if (list.size > 16) return list.takeLast(16)
-    if (list.size == 1) return listOf(list[0], list[0])
-    return list
-  }
+
+    private fun drawDumbbellIcon(canvas: Canvas, cx: Float, cy: Float, iconColor: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(iconColor)
+        }
+        // Center bar
+        canvas.drawRoundRect(RectF(cx - 8f, cy - 2f, cx + 8f, cy + 2f), 1.5f, 1.5f, paint)
+        // Left & right weights
+        canvas.drawRoundRect(RectF(cx - 10f, cy - 6f, cx - 6f, cy + 6f), 1.5f, 1.5f, paint)
+        canvas.drawRoundRect(RectF(cx + 6f, cy - 6f, cx + 10f, cy + 6f), 1.5f, 1.5f, paint)
+    }
+
+    private fun drawHeartIcon(canvas: Canvas, cx: Float, cy: Float, heartColor: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(heartColor)
+        }
+        val r = 4.2f
+        canvas.drawCircle(cx - r * 0.85f, cy - 1.5f, r, paint)
+        canvas.drawCircle(cx + r * 0.85f, cy - 1.5f, r, paint)
+        canvas.save()
+        canvas.rotate(45f, cx, cy + 1.2f)
+        canvas.drawRect(cx - r * 1.15f, cy - r * 1.15f + 1.2f, cx + r * 1.15f, cy + r * 1.15f + 1.2f, paint)
+        canvas.restore()
+    }
+
+    private fun drawPageDots(canvas: Canvas, activePage: Int) {
+        val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(TEXT_PRIMARY)
+        }
+        val inactivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setColor(Color.parseColor("#3A424D"))
+        }
+        val y = 446f
+        canvas.drawCircle(232f, y, 4f, if (activePage == 0) activePaint else inactivePaint)
+        canvas.drawCircle(248f, y, 4f, if (activePage == 1) activePaint else inactivePaint)
+    }
+
+    private fun recoveryColor(pct: Int?): Int {
+        if (pct == null) return RECOVERY_GREEN
+        return when {
+            pct >= 67 -> RECOVERY_GREEN
+            pct >= 34 -> RECOVERY_YELLOW
+            else -> RECOVERY_RED
+        }
+    }
+
+    private fun metricNumber(obj: JSONObject?): Float? {
+        if (obj == null || obj.isNull("value")) return null
+        val d = obj.optDouble("value", Double.NaN)
+        return if (d.isNaN()) null else d.toFloat()
+    }
+
+    private fun metricProgress(obj: JSONObject?, fallback: Float?): Float {
+        if (obj != null && !obj.isNull("progress")) {
+            val d = obj.optDouble("progress", Double.NaN)
+            if (!d.isNaN()) return d.toFloat().coerceIn(0f, 1f)
+        }
+        return (fallback ?: 0f).coerceIn(0f, 1f)
+    }
+
+    private fun metricDisplay(obj: JSONObject?, suffix: String): String {
+        if (obj == null) return "--"
+        val raw = obj.optString("display", "").trim()
+        if (raw.isEmpty() || raw == "--" || raw == "null") return "--"
+        return if (suffix.isNotEmpty() && !raw.endsWith(suffix)) "$raw$suffix" else raw
+    }
 }

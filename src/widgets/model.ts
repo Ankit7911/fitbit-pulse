@@ -34,6 +34,8 @@ export type WidgetSnapshot = {
   generatedAt: number;
   lastSyncTs: number | null;
   source: "health_connect" | "demo";
+  sleepDuration?: string | null;
+  energyBank?: number | null;
   metrics: WidgetMetric[];
   labels: Record<"demo" | "updated" | "stale" | "open" | "today" | "reading" | "oldReading" | "noReading" | "heartWindow", string>;
 };
@@ -80,7 +82,11 @@ export function widgetMetric(key: WidgetKey, metric: Metric<number>): WidgetMetr
   };
 }
 
-export function buildWidgetSnapshot(home: HomeVM, meta: Pick<WidgetSnapshot, "timeZone" | "generatedAt" | "lastSyncTs" | "source">, reading?: WidgetHeartReading): WidgetSnapshot {
+export function buildWidgetSnapshot(
+  home: HomeVM,
+  meta: Pick<WidgetSnapshot, "timeZone" | "generatedAt" | "lastSyncTs" | "source" | "sleepDuration">,
+  reading?: WidgetHeartReading,
+): WidgetSnapshot {
   const source: Record<WidgetKey, Metric<number>> = {
     heart_rate: { value: null, reason: "no_data", provisional: false },
     recovery: home.dials.recovery,
@@ -96,6 +102,8 @@ export function buildWidgetSnapshot(home: HomeVM, meta: Pick<WidgetSnapshot, "ti
     version: 1,
     day: home.day,
     ...meta,
+    sleepDuration: meta.sleepDuration ?? null,
+    energyBank: home.energyBank.value ? Math.round(home.energyBank.value.current) : null,
     metrics: WIDGET_KEYS.map((key) => {
       if (key === "heart_rate") return heartRateMetric(reading, meta.generatedAt);
       const m = widgetMetric(key, source[key]);
