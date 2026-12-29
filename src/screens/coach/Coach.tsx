@@ -91,7 +91,7 @@ function PartView({ part, cleanChat }: { part: Part; cleanChat?: boolean }) {
   const tool = part as Part & { state: string; output?: unknown };
   if (tool.state === "output-error") return cleanChat ? null : <Caption>{t("chat.toolFailed")}</Caption>;
   if (tool.state !== "output-available") return <Caption live>{RUNNING.includes(name) ? i18n.t(`coach:running.${name}` as "coach:running.get_day") : t("running.default")}</Caption>;
-  if (cleanChat) return null;
+  if (cleanChat && name !== "log_food") return null;
   return <Evidence name={name} output={tool.output} />;
 }
 

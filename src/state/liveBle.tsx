@@ -8,6 +8,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { liveBle, type BlePermission, type BleSnapshot, type LiveSample } from "@/health/ble";
 import { rmssd as rmssdOf, RR_WINDOW_MS, since, stampRr, TRACE_MS, type RrBeat } from "@/health/bleHr";
 import { clearLiveHr, hasWidgets, publishLiveHr, widgetsAvailable } from "../../modules/pulse-widgets";
+import { dismissLiveHrNotification, showLiveHrNotification } from "@/background/notify";
 
 const BLE_HISTORY_KEY = "pulse.liveBle.history.v1";
 
@@ -105,10 +106,15 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
         void AsyncStorage.setItem(BLE_HISTORY_KEY, JSON.stringify(r.history)).catch(() => {});
       }
     };
+    let lastNotifPush = 0;
     // A link that ended (idle, off, scanning for another band) leaves nothing to show; "lost" keeps the last trace on
     // screen while it reconnects, "connecting" keeps it for a band coming straight back.
     const offStatus = liveBle.subscribe(() => {
       const st = liveBle.getSnapshot().status;
+      if (st !== "live") {
+        lastNotifPush = 0;
+        void dismissLiveHrNotification();
+      }
       if (st === "live" || st === "lost" || st === "connecting") return;
       void clearLiveHr().catch(() => {});
       const r = raw.current;
@@ -133,6 +139,10 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
             }
           } catch {}
         }
+        if (s.t - lastNotifPush >= 4000) {
+          lastNotifPush = s.t;
+          void showLiveHrNotification(s.bpm, liveBle.getSnapshot().device?.name);
+        }
       }
       if (s.rrMs.length) r.beats.push(...stampRr(s.rrMs, s.t));
       r.contact = s.contact;
@@ -142,6 +152,7 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
       live = false;
       off();
       offStatus();
+      void dismissLiveHrNotification();
       if (timer) clearTimeout(timer);
     };
   }, []);

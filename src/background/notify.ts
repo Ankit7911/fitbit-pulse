@@ -115,3 +115,43 @@ export async function scheduleBedtime(p: Payload & { at: number }): Promise<bool
 export async function cancelBedtime(): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(BEDTIME_ID).catch(() => {});
 }
+
+const LIVE_HR_CHANNEL_ID = "pulse.live_hr";
+const LIVE_HR_ID = "pulse.live_hr";
+let liveHrChannel: Promise<void> | null = null;
+
+function ensureLiveHrChannel(): Promise<void> {
+  liveHrChannel ??=
+    Platform.OS === "android"
+      ? Notifications.setNotificationChannelAsync(LIVE_HR_CHANNEL_ID, {
+          name: "Live Heart Rate",
+          importance: Notifications.AndroidImportance.LOW,
+          sound: null,
+          enableVibrate: false,
+          showBadge: false,
+        }).then(() => undefined)
+      : Promise.resolve();
+  return liveHrChannel;
+}
+
+export async function showLiveHrNotification(bpm: number, deviceName?: string | null): Promise<void> {
+  if ((await notificationPermission()) !== "granted") return;
+  await ensureLiveHrChannel();
+  await Notifications.scheduleNotificationAsync({
+    identifier: LIVE_HR_ID,
+    content: {
+      title: "Live Heart Rate",
+      body: `${Math.round(bpm)} bpm${deviceName ? ` · ${deviceName}` : ""}`,
+      sticky: true,
+      autoDismiss: false,
+      sound: false,
+      data: { url: "/health/monitor" },
+    },
+    trigger: Platform.OS === "android" ? { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, repeats: false, channelId: LIVE_HR_CHANNEL_ID } : null,
+  }).catch(() => {});
+}
+
+export async function dismissLiveHrNotification(): Promise<void> {
+  await Notifications.dismissNotificationAsync(LIVE_HR_ID).catch(() => {});
+  await Notifications.cancelScheduledNotificationAsync(LIVE_HR_ID).catch(() => {});
+}
