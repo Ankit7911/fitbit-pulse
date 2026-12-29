@@ -47,5 +47,117 @@
           android:scheme="wear" />
       </intent-filter>
     </service>
+
+    <service
+      android:name=".RecoveryComplicationService"
+      android:exported="true"
+      android:label="Recovery"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="900" />
+    </service>
+
+    <service
+      android:name=".SleepComplicationService"
+      android:exported="true"
+      android:label="Sleep"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="900" />
+    </service>
+
+    <service
+      android:name=".StrainComplicationService"
+      android:exported="true"
+      android:label="Strain"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="900" />
+    </service>
+
+    <service
+      android:name=".HeartRateComplicationService"
+      android:exported="true"
+      android:label="Heart Rate"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="300" />
+    </service>
+
+    <service
+      android:name=".EnergyBankComplicationService"
+      android:exported="true"
+      android:label="Energy Bank"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="900" />
+    </service>
+
+    <service
+      android:name=".StepsComplicationService"
+      android:exported="true"
+      android:label="Steps"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="900" />
+    </service>
+
+    <service
+      android:name=".CaloriesComplicationService"
+      android:exported="true"
+      android:label="Calories"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="900" />
+    </service>
   </application>
 </manifest>

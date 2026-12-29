@@ -26,6 +26,7 @@ class PulseDataListenerService : WearableListenerService() {
     }
     if (changed) {
       TileService.getUpdater(this).requestUpdate(PulseTileService::class.java)
+      PulseComplicationUpdater.requestAll(this)
     }
   }
 }
