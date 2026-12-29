@@ -88,7 +88,7 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk out/fitbit-pulse-arm64.apk
-          cp wear/build/outputs/apk/release/wear-release.apk out/fitbit-pulse-wear.apk
+          cp wear/build/outputs/apk/release/*.apk out/fitbit-pulse-wear.apk
           ls -lh out/
 
       - name: Upload APK artifact
