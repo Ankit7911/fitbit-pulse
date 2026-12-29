@@ -13,7 +13,7 @@ let queue: Promise<void> = Promise.resolve();
 /** Latest projection wins, including across reset/source changes. Failures must never break sync or onboarding. */
 export function refreshWidgets(ctx: QueryCtx, source: "health_connect" | "demo", opts: { force?: boolean; epoch?: number } = {}): Promise<void> {
   try {
-    if (!widgetsAvailable() || (!opts.force && !hasWidgets())) return Promise.resolve();
+    if (!widgetsAvailable()) return Promise.resolve();
   } catch { return Promise.resolve(); }
   const mine = ++generation;
   queue = queue.catch(() => {}).then(async () => {

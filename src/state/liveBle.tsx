@@ -134,7 +134,7 @@ export function LiveBleProvider({ children }: { children: React.ReactNode }) {
         if (s.t - lastWidgetPush >= 2000) {
           lastWidgetPush = s.t;
           try {
-            if (widgetsAvailable() && hasWidgets()) {
+            if (widgetsAvailable()) {
               void publishLiveHr(s.bpm, Math.floor(s.t / 1000)).catch(() => {});
             }
           } catch {}

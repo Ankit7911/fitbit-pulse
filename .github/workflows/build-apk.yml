@@ -77,17 +77,25 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
 
-      - name: Rename APK
+      - name: Build Wear OS APK (Galaxy Watch)
+        run: android/gradlew -p wear assembleRelease --no-daemon --console=plain
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+
+      - name: Rename APKs
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk out/fitbit-pulse-arm64.apk
+          cp wear/build/outputs/apk/release/wear-release.apk out/fitbit-pulse-wear.apk
           ls -lh out/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: fitbit-pulse-arm64-apk
-          path: out/fitbit-pulse-arm64.apk
+          path: out/fitbit-pulse-*.apk
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -97,8 +105,9 @@ jobs:
           VERSION="1.2.${{ github.run_number }}"
           TAG="v${VERSION}"
           cp out/fitbit-pulse-arm64.apk "out/pulse-mobile-${VERSION}-arm64.apk"
+          cp out/fitbit-pulse-wear.apk "out/pulse-wear-${VERSION}.apk"
           NOTES=$(git log -1 --pretty=%B | head -n 5)
-          gh release create "$TAG" out/fitbit-pulse-arm64.apk "out/pulse-mobile-${VERSION}-arm64.apk" \
+          gh release create "$TAG" out/fitbit-pulse-arm64.apk "out/pulse-mobile-${VERSION}-arm64.apk" out/fitbit-pulse-wear.apk "out/pulse-wear-${VERSION}.apk" \
             --title "Fitbit $TAG" \
             --notes "$NOTES" \
             --latest

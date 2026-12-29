@@ -1,0 +1,63 @@
+plugins {
+  id "com.android.application" version "8.7.3"
+  id "org.jetbrains.kotlin.android" version "2.0.21"
+}
+
+android {
+  namespace "app.pulse.wear"
+  compileSdk 35
+
+  defaultConfig {
+    applicationId "com.family.fitbitpulse"
+    minSdk 30
+    targetSdk 35
+    versionCode 120
+    versionName "1.2.0"
+  }
+
+  signingConfigs {
+    release {
+      def ks = System.getenv("RELEASE_KEYSTORE_FILE")
+      if (ks != null && !ks.isEmpty()) {
+        storeFile file(ks)
+        storePassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
+        keyAlias System.getenv("RELEASE_KEY_ALIAS")
+        keyPassword System.getenv("RELEASE_KEY_PASSWORD")
+      } else {
+        storeFile file("${projectDir}/../android/app/debug.keystore")
+        storePassword "android"
+        keyAlias "androiddebugkey"
+        keyPassword "android"
+      }
+    }
+  }
+
+  buildTypes {
+    release {
+      minifyEnabled true
+      shrinkResources true
+      signingConfig signingConfigs.release
+      proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+    }
+    debug {
+      signingConfig signingConfigs.release
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions {
+    jvmTarget = "17"
+  }
+}
+
+dependencies {
+  implementation "androidx.core:core-ktx:1.15.0"
+  implementation "androidx.wear.tiles:tiles:1.4.1"
+  implementation "androidx.wear.protolayout:protolayout:1.2.1"
+  implementation "androidx.wear.protolayout:protolayout-material:1.2.1"
+  implementation "com.google.android.gms:play-services-wearable:18.2.0"
+  implementation "com.google.guava:guava:33.3.1-android"
+}
