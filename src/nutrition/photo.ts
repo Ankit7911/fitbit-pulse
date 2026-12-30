@@ -32,8 +32,12 @@ async function prepare(asset: ImagePicker.ImagePickerAsset): Promise<MealPhoto> 
   const ctx = ImageManipulator.manipulate(asset.uri);
   let saved: string | null = null;
   try {
-    const long = Math.max(asset.width, asset.height);
-    if (long > MAX_SIDE) ctx.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+    const w = asset.width || 0;
+    const h = asset.height || 0;
+    const long = Math.max(w, h);
+    if (long === 0 || long > MAX_SIDE) {
+      ctx.resize(w >= h ? { width: MAX_SIDE } : { height: MAX_SIDE });
+    }
     const image = await ctx.renderAsync();
     try {
       const out = await image.saveAsync({ format: SaveFormat.JPEG, compress: QUALITY, base64: true });
@@ -62,7 +66,7 @@ async function finish(run: () => Promise<ImagePicker.ImagePickerResult>): Promis
   }
 }
 
-const OPTIONS: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, exif: false, base64: false, allowsEditing: false };
+const OPTIONS: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.65, exif: false, base64: false, allowsEditing: false };
 
 /** The camera (asking for its permission first, as Android requires). */
 export async function takeMealPhoto(): Promise<PhotoResult> {
@@ -78,4 +82,21 @@ export async function takeMealPhoto(): Promise<PhotoResult> {
 /** The system photo picker (Android's own: no storage permission needed). */
 export function chooseMealPhoto(): Promise<PhotoResult> {
   return finish(() => ImagePicker.launchImageLibraryAsync(OPTIONS));
+}
+
+/** Recovers a camera/picker result if Android killed MainActivity while the camera was open. */
+export async function recoverPendingMealPhoto(): Promise<PhotoResult | null> {
+  try {
+    const pending = await ImagePicker.getPendingResultAsync();
+    const list = Array.isArray(pending) ? pending : pending ? [pending] : [];
+    for (const item of list) {
+      if (item && "assets" in item && !item.canceled && item.assets?.[0]) {
+        return { ok: true, photo: await prepare(item.assets[0]) };
+      }
+    }
+    return null;
+  } catch (e) {
+    console.warn(`[nutrition] pending photo recovery failed: ${e instanceof Error ? e.name : "error"}`);
+    return null;
+  }
 }

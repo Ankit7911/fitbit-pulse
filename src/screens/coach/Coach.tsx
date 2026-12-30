@@ -18,7 +18,7 @@ import { clearCaptured, forgetMemories } from "@/coach/storage";
 import { commitMoodLog, detectMoodLog, formatMoodSummary, type PendingMoodLog } from "@/coach/logging";
 import { estimateFood, type FoodEstimate } from "@/nutrition/estimate";
 import { mealKey, toggleStarMeal, useStarredMeals, type StarredMeal } from "@/nutrition/favorites";
-import { takeMealPhoto } from "@/nutrition/photo";
+import { recoverPendingMealPhoto, takeMealPhoto } from "@/nutrition/photo";
 import { logFoods } from "@/actions/log";
 import type { Meal } from "@/queries/log";
 import { mealAt } from "@/screens/log/form";
@@ -290,6 +290,17 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
   const [listening, setListening] = useState(false);
   const speechBaseRef = useRef("");
 
+  useEffect(() => {
+    let active = true;
+    void recoverPendingMealPhoto().then((res) => {
+      if (active && res?.ok) {
+        setPendingPhoto(res.photo);
+        setPhotoCaption("");
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
   useSpeechRecognitionEvent("result", (event) => {
     const transcript = event.results[0]?.transcript?.trim();
     if (!transcript) return;
@@ -363,6 +374,7 @@ export function Coach({ id, initial, prefill, auto, activity, providerLabel, sug
     const shot = await takeMealPhoto();
     if (!shot.ok) {
       if (shot.reason === "denied") toast.error("Camera permission is needed to snap a meal.");
+      else if (shot.reason === "failed") toast.error("Couldn't process photo. Please try again.");
       return;
     }
     setPendingPhoto(shot.photo);
