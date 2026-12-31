@@ -100,22 +100,24 @@ export function ContributorCard({ title, items }: { title: string; items: Health
           const isOpen = open.includes(c.key);
           return (
             <Animated.View key={c.key} layout={LinearTransition.duration(DURATION.base)} className={cn(i > 0 && "border-t border-border")}>
-              <Press activeBg="bg-accent" accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => toggle(c.key)} className="-mx-2 flex-row items-start gap-1 rounded-lg px-2">
-                <ContributorRow
-                  variant="healthspan"
-                  icon={ICON[c.key]}
-                  label={c.label}
-                  metric={c.metric.value === null ? c.metric : { ...c.metric, value: c.metric.value * k }}
-                  recent={null}
-                  unit={s.unit}
-                  format={s.format}
-                  domain={[c.domain[0] * k, c.domain[1] * k]}
-                  years={c.years}
-                  higherIsBetter={c.higherIsBetter}
-                  reasonCopy={c.metric.value === null ? c.caption : undefined}
-                  className="min-w-0 flex-1"
-                />
-                <Chevron open={isOpen} />
+              <Press activeBg="bg-accent" accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => toggle(c.key)} className="-mx-2 self-stretch rounded-lg px-2">
+                <View className="w-full flex-row items-start gap-1">
+                  <ContributorRow
+                    variant="healthspan"
+                    icon={ICON[c.key]}
+                    label={c.label}
+                    metric={c.metric.value === null ? c.metric : { ...c.metric, value: c.metric.value * k }}
+                    recent={null}
+                    unit={s.unit}
+                    format={s.format}
+                    domain={[c.domain[0] * k, c.domain[1] * k]}
+                    years={c.years}
+                    higherIsBetter={c.higherIsBetter}
+                    reasonCopy={c.metric.value === null ? c.caption : undefined}
+                    className="min-w-0 flex-1"
+                  />
+                  <Chevron open={isOpen} />
+                </View>
               </Press>
               {isOpen && (
                 <Animated.View entering={FadeIn.duration(DURATION.base)} exiting={FadeOut.duration(DURATION.fast)} className="gap-3 pb-5">

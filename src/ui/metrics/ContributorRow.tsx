@@ -162,7 +162,7 @@ function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { v
           years: years === null ? "" : years === 0 ? t("contributor.noChangeYears") : t(years < 0 ? "contributor.yearsYounger" : "contributor.yearsOlder", { years: formatValue("decimal1", Math.abs(years)) }),
         });
   const body = (
-    <View accessible accessibilityLabel={sentence} className="gap-1">
+    <View accessible accessibilityLabel={sentence} className="w-full gap-1">
       <View className="flex-row items-center gap-3">
         {!!p.icon && <View className="size-5 shrink-0 items-center justify-center">{p.icon}</View>}
         <Text className={cn(LABEL, "min-w-0 flex-1")}>{p.label}</Text>
