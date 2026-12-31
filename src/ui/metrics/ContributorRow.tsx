@@ -161,34 +161,46 @@ function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { v
           recent: recent === null ? "" : t("contributor.recentAverage", { value: spoken(formatValue(p.format, recent), p.unit) }),
           years: years === null ? "" : years === 0 ? t("contributor.noChangeYears") : t(years < 0 ? "contributor.yearsYounger" : "contributor.yearsOlder", { years: formatValue("decimal1", Math.abs(years)) }),
         });
+  const unitText = p.unit && isSymbolUnit(p.unit) ? p.unit : p.unit ? ` ${unitLabel(p.unit)}` : "";
   const body = (
     <View accessible accessibilityLabel={sentence} className="w-full gap-1">
       <View className="flex-row items-center gap-3">
-        {!!p.icon && <View className="size-5 shrink-0 items-center justify-center">{p.icon}</View>}
         <Text className={cn(LABEL, "min-w-0 flex-1")}>{p.label}</Text>
       </View>
       <View className="flex-row items-center gap-4">
-        <View className="min-w-0 flex-1 pb-10 pt-11" onLayout={(e) => setTrack(e.nativeEvent.layout.width)}>
+        <View className="min-w-0 flex-1 pb-5 pt-8" onLayout={(e) => setTrack(e.nativeEvent.layout.width)}>
           {value !== null && (
             <MarkerLabel at={at(value)} track={track} edge="top">
-              <Text className="text-xs font-medium leading-4 text-foreground-secondary">{t("contributor.avg6m")}</Text>
-              <Text className="font-numeric text-[15px] font-bold leading-5 tabular-nums">{withUnit(value)}</Text>
-              <Triangle size={10} color={c.foreground} fill={c.foreground} strokeWidth={0} style={{ transform: [{ rotate: "180deg" }] }} />
+              <View className="flex-row items-baseline justify-center">
+                <Text className="font-numeric text-[15px] font-bold leading-5 tabular-nums text-foreground">{formatValue(p.format, value)}</Text>
+                {!!unitText && <Text className="text-[11px] font-medium leading-4 text-foreground-secondary">{unitText}</Text>}
+              </View>
+              <Triangle size={9} color={c.foreground} fill={c.foreground} strokeWidth={0} style={{ transform: [{ rotate: "180deg" }] }} />
             </MarkerLabel>
           )}
-          <View className="h-6 flex-row gap-0.5 overflow-hidden rounded-sm">
+          <View className="h-2 flex-row gap-0.5 overflow-hidden rounded-full">
             {Array.from({ length: SEGMENTS }, (_, i) => {
               const good = p.higherIsBetter ? i / (SEGMENTS - 1) : 1 - i / (SEGMENTS - 1);
-              return <View key={i} className={cn("flex-1", i === lit && "bg-foreground/45")} style={i === lit ? undefined : { backgroundColor: mix(c.optimal, c.warning, good), opacity: 0.35 }} />;
+              return (
+                <View
+                  key={i}
+                  className={cn("flex-1", i === lit && "bg-foreground/70")}
+                  style={i === lit ? undefined : { backgroundColor: mix(c.optimal, c.warning, good), opacity: value === null ? 0.25 : 0.72 }}
+                />
+              );
             })}
-            <Text className={cn("absolute left-1.5 top-1.5 font-numeric text-[11px] font-bold leading-3 tabular-nums", lit === 0 ? "text-foreground" : p.higherIsBetter ? "text-warning-text" : "text-optimal-text")}>{loText}</Text>
-            <Text className={cn("absolute right-1.5 top-1.5 font-numeric text-[11px] font-bold leading-3 tabular-nums", lit === SEGMENTS - 1 ? "text-foreground" : p.higherIsBetter ? "text-optimal-text" : "text-warning-text")}>{hiText}</Text>
+          </View>
+          <View className="mt-1.5 flex-row items-center justify-between">
+            <Text className={cn("font-numeric text-[11px] font-bold leading-3 tabular-nums", lit === 0 ? "text-foreground" : p.higherIsBetter ? "text-warning-text" : "text-optimal-text")}>{loText}</Text>
+            <Text className={cn("font-numeric text-[11px] font-bold leading-3 tabular-nums", lit === SEGMENTS - 1 ? "text-foreground" : p.higherIsBetter ? "text-optimal-text" : "text-warning-text")}>{hiText}</Text>
           </View>
           {recent !== null && (
             <MarkerLabel at={at(recent)} track={track} edge="bottom">
-              <Triangle size={10} color={c["muted-foreground"]} fill={c["muted-foreground"]} strokeWidth={0} />
-              <Text className="font-numeric text-[15px] font-bold leading-5 tabular-nums">{withUnit(recent)}</Text>
-              <Text className="text-xs font-medium leading-4 text-foreground-secondary">{t("contributor.avg30d")}</Text>
+              <Triangle size={9} color={c["muted-foreground"]} fill={c["muted-foreground"]} strokeWidth={0} />
+              <View className="flex-row items-baseline justify-center">
+                <Text className="font-numeric text-[13px] font-bold leading-4 tabular-nums text-foreground-secondary">{formatValue(p.format, recent)}</Text>
+                {!!unitText && <Text className="text-[10px] font-medium leading-4 text-muted-foreground">{unitText}</Text>}
+              </View>
             </MarkerLabel>
           )}
         </View>
@@ -196,7 +208,7 @@ function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { v
           <Text className={cn("font-numeric text-xl font-bold leading-6 tabular-nums", years === null ? "text-muted-foreground" : years < 0 ? "text-optimal-text" : years > 0 ? "text-warning-text" : "text-foreground-secondary")}>
             {years === null ? MISSING : formatValue("decimal1", years)}
           </Text>
-          <Text className="text-[13px] font-semibold leading-4 text-foreground-secondary">{t("contributor.years")}</Text>
+          <Text className="text-[12px] font-semibold leading-4 text-foreground-secondary">{t("contributor.years")}</Text>
         </View>
       </View>
       {/* Reason copy can be a sentence; it gets its own line. */}

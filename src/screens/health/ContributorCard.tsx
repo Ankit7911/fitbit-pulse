@@ -6,17 +6,18 @@ import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useReducedMotion, withTiming } from "react-native-reanimated";
-import { ChevronDown, CircleGauge, Dumbbell, Footprints, Heart, Moon, PersonStanding, Timer } from "lucide-react-native";
+import { ChevronDown, CircleGauge, Dumbbell, Footprints, Heart, Moon, PersonStanding, Timer, Triangle } from "lucide-react-native";
 import { i18n } from "@/i18n/config";
 import { formatValue, isSymbolUnit, NBSP, type FormatKey, unitLabel } from "@/lib/format";
 import type { HealthspanContributor } from "@/queries/types";
+import { Card } from "@/ui/Card";
 import { cn } from "@/ui/cn";
 import { haptic } from "@/ui/haptics";
 import { Icon } from "@/ui/Icon";
 import { ContributorRow } from "@/ui/metrics/ContributorRow";
 import { InfoButton } from "@/ui/shells/InfoButton";
-import { SectionShell } from "@/ui/shells/SectionShell";
 import { Text } from "@/ui/Text";
+import { useTheme } from "@/ui/theme";
 import { trendHref } from "@/lib/url";
 import { TextLink } from "./CardButton";
 import { factorTitle } from "./factor";
@@ -77,66 +78,83 @@ const evidence = (c: HealthspanContributor) => ({
   body: [c.explanation, c.metric.value !== null ? c.caption : null, i18n.t("health:contributor.source", { source: c.source })].filter(Boolean).join("\n\n"),
 });
 
-export function ContributorCard({ title, items }: { title: string; items: HealthspanContributor[] }) {
+export function ContributorCard({ title, items, showLegend }: { title: string; items: HealthspanContributor[]; showLegend?: boolean }) {
   const { contributor } = useLocalSearchParams<{ contributor?: string }>();
   const { t } = useTranslation("health");
+  const { t: tUi } = useTranslation("ui");
+  const { c } = useTheme();
   const [open, setOpen] = useState<string[]>(contributor ? [contributor] : []);
   const toggle = (key: string) => {
     haptic.toggle(!open.includes(key));
     setOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
   };
   return (
-    <SectionShell
-      variant="card"
-      title={title}
-      info={{ title: t("contributor.infoTitle", { title }), body: t("contributor.infoBody") }}
-      fill
-    >
-      <View>
-        {items.map((c, i) => {
-          const s = SHOW[c.key] ?? { format: "decimal1" as const };
-          const k = s.scale ?? 1;
-          const show = (v: number) => withUnit(formatValue(s.format, v * k), s.unit);
-          const isOpen = open.includes(c.key);
-          return (
-            <Animated.View key={c.key} layout={LinearTransition.duration(DURATION.base)} className={cn(i > 0 && "border-t border-border")}>
-              <Press activeBg="bg-accent" accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => toggle(c.key)} className="-mx-2 self-stretch rounded-lg px-2">
-                <View className="w-full flex-row items-start gap-1">
-                  <View className="min-w-0 flex-1">
-                    <ContributorRow
-                      variant="healthspan"
-                      icon={ICON[c.key]}
-                      label={c.label}
-                      metric={c.metric.value === null ? c.metric : { ...c.metric, value: c.metric.value * k }}
-                      recent={null}
-                      unit={s.unit}
-                      format={s.format}
-                      domain={[c.domain[0] * k, c.domain[1] * k]}
-                      years={c.years}
-                      higherIsBetter={c.higherIsBetter}
-                      reasonCopy={c.metric.value === null ? c.caption : undefined}
-                      className="w-full"
-                    />
-                  </View>
-                  <Chevron open={isOpen} />
-                </View>
-              </Press>
-              {isOpen && (
-                <Animated.View entering={FadeIn.duration(DURATION.base)} exiting={FadeOut.duration(DURATION.fast)} className="gap-3 pb-5">
-                  <View className="flex-row items-center justify-between gap-3">
-                    <Text className="shrink text-[17px] font-semibold leading-6">{c.years !== null ? factorTitle(c.years) : c.label}</Text>
-                    <InfoButton info={evidence(c)} label={c.label} variant="card" />
-                  </View>
-                  {c.metric.value !== null && <Text className="text-[15px] leading-[22px] text-foreground-secondary">{t("contributor.target", { value: show(c.target) })}</Text>}
-                  {/* Lean body mass without body fat or height: where to add them. */}
-                  {c.key === "leanMass" && c.metric.value === null && <TextLink href="/profile">{t("contributor.openProfile")}</TextLink>}
-                  {!!HS_TREND[c.key] && <TextLink href={trendHref(HS_TREND[c.key])}>{t("contributor.viewTrend")}</TextLink>}
-                </Animated.View>
-              )}
-            </Animated.View>
-          );
-        })}
+    <View className="gap-2.5">
+      <View className="flex-row items-center justify-between gap-2 px-0.5">
+        <Text className="text-[19px] font-bold leading-6 text-foreground">{title}</Text>
+        {showLegend ? (
+          <View className="flex-row items-center gap-2">
+            <View className="flex-row items-center gap-1">
+              <Triangle size={8} color={c.foreground} fill={c.foreground} strokeWidth={0} style={{ transform: [{ rotate: "180deg" }] }} />
+              <Text className="text-[11px] font-medium text-foreground-secondary">{tUi("contributor.avg6m")}</Text>
+            </View>
+            <View className="h-3 w-px bg-border" />
+            <View className="flex-row items-center gap-1">
+              <Triangle size={8} color={c["muted-foreground"]} fill={c["muted-foreground"]} strokeWidth={0} />
+              <Text className="text-[11px] font-medium text-foreground-secondary">{tUi("contributor.avg30d")}</Text>
+            </View>
+          </View>
+        ) : (
+          <InfoButton info={{ title: t("contributor.infoTitle", { title }), body: t("contributor.infoBody") }} label={title} variant="card" />
+        )}
       </View>
-    </SectionShell>
+      <Card className="px-4 py-1">
+        <View>
+          {items.map((item, i) => {
+            const s = SHOW[item.key] ?? { format: "decimal1" as const };
+            const k = s.scale ?? 1;
+            const show = (v: number) => withUnit(formatValue(s.format, v * k), s.unit);
+            const isOpen = open.includes(item.key);
+            return (
+              <Animated.View key={item.key} layout={LinearTransition.duration(DURATION.base)} className={cn(i > 0 && "border-t border-border")}>
+                <Press activeBg="bg-accent" accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => toggle(item.key)} className="-mx-2 self-stretch rounded-lg px-2">
+                  <View className="w-full flex-row items-start gap-1">
+                    <View className="min-w-0 flex-1">
+                      <ContributorRow
+                        variant="healthspan"
+                        icon={ICON[item.key]}
+                        label={item.label}
+                        metric={item.metric.value === null ? item.metric : { ...item.metric, value: item.metric.value * k }}
+                        recent={null}
+                        unit={s.unit}
+                        format={s.format}
+                        domain={[item.domain[0] * k, item.domain[1] * k]}
+                        years={item.years}
+                        higherIsBetter={item.higherIsBetter}
+                        reasonCopy={item.metric.value === null ? item.caption : undefined}
+                        className="w-full"
+                      />
+                    </View>
+                    <Chevron open={isOpen} />
+                  </View>
+                </Press>
+                {isOpen && (
+                  <Animated.View entering={FadeIn.duration(DURATION.base)} exiting={FadeOut.duration(DURATION.fast)} className="gap-3 pb-5">
+                    <View className="flex-row items-center justify-between gap-3">
+                      <Text className="shrink text-[17px] font-semibold leading-6">{item.years !== null ? factorTitle(item.years) : item.label}</Text>
+                      <InfoButton info={evidence(item)} label={item.label} variant="card" />
+                    </View>
+                    {item.metric.value !== null && <Text className="text-[15px] leading-[22px] text-foreground-secondary">{t("contributor.target", { value: show(item.target) })}</Text>}
+                    {/* Lean body mass without body fat or height: where to add them. */}
+                    {item.key === "leanMass" && item.metric.value === null && <TextLink href="/profile">{t("contributor.openProfile")}</TextLink>}
+                    {!!HS_TREND[item.key] && <TextLink href={trendHref(HS_TREND[item.key])}>{t("contributor.viewTrend")}</TextLink>}
+                  </Animated.View>
+                )}
+              </Animated.View>
+            );
+          })}
+        </View>
+      </Card>
+    </View>
   );
 }

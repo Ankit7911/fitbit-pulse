@@ -128,17 +128,20 @@ export function HealthspanScreen() {
       insight={vm.insight ? <InsightCard title={vm.insight.title} body={vm.insight.body} /> : undefined}
       primary={
         hasHistory ? (
-          <SectionShell variant="card" title={t("title.ageHistory")} info={cardInfo("Pulse Age history")}>
-            <TrendChart
-              label={AGE_LABEL}
-              data={{ value: vm.history.map((p) => ({ date: p.day, value: p.value })), reason: null, provisional: false }}
-              format="decimal1"
-              colorBy="single"
-              level
-              fixedRange="6m"
-              reference={{ y: vm.age, label: t("healthspan.yourAgeRef") }}
-            />
-          </SectionShell>
+          <View className="gap-2.5">
+            <Text className="text-[19px] font-bold leading-6 text-foreground">Trend View</Text>
+            <SectionShell variant="card" title={t("title.ageHistory")} info={cardInfo("Pulse Age history")}>
+              <TrendChart
+                label={AGE_LABEL}
+                data={{ value: vm.history.map((p) => ({ date: p.day, value: p.value })), reason: null, provisional: false }}
+                format="decimal1"
+                colorBy="single"
+                level
+                fixedRange="6m"
+                reference={{ y: vm.age, label: t("healthspan.yourAgeRef") }}
+              />
+            </SectionShell>
+          </View>
         ) : undefined
       }
       // Without a Pulse Age the checklist above stands for the factors; their cards would be rows of "not yet".
@@ -146,7 +149,7 @@ export function HealthspanScreen() {
         r
           ? [
               ...(vm.plan.length ? [<WhatIfPlan key="whatIf" items={vm.plan} />] : []),
-              <ContributorCard key="sleep" title={t("group.sleep")} items={group("sleep")} />,
+              <ContributorCard key="sleep" title={t("group.sleep")} items={group("sleep")} showLegend />,
               <ContributorCard key="strain" title={t("group.strain")} items={group("strain")} />,
               <ContributorCard key="fitness" title={t("group.fitness")} items={group("fitness")} />,
             ]
