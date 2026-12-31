@@ -15,11 +15,12 @@ export type MetricStateProps<T> = {
   empty?: ReactNode;
   reasonSize?: "sm" | "md" | "lg";
   renderReason?: (reason: ReasonCode, meta: MetricMeta) => ReactNode;
+  className?: string;
   children: (value: T, meta: MetricMeta) => ReactNode;
 };
 
 /** The only place that branches on data state (spec §4.8): loading, empty, reason, provisional, value. */
-export function MetricState<T>({ metric, skeleton, empty, reasonSize = "md", renderReason, children }: MetricStateProps<T>) {
+export function MetricState<T>({ metric, skeleton, empty, reasonSize = "md", renderReason, className, children }: MetricStateProps<T>) {
   if (metric === undefined) return <>{skeleton}</>;
 
   const isEmpty = metric === null || (Array.isArray(metric.value) && metric.value.length === 0);
@@ -33,5 +34,5 @@ export function MetricState<T>({ metric, skeleton, empty, reasonSize = "md", ren
     const reason = broken ? "no_data" : normalizeReason(metric.reason);
     return <>{renderReason ? renderReason(reason, meta) : <ReasonPlaceholder reason={reason} nightsLeft={metric.nightsLeft} size={reasonSize} />}</>;
   }
-  return <Animated.View entering={FadeIn.duration(DURATION.fast)}>{children(metric.value, meta)}</Animated.View>;
+  return <Animated.View entering={FadeIn.duration(DURATION.fast)} className={className}>{children(metric.value, meta)}</Animated.View>;
 }

@@ -205,17 +205,17 @@ function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { v
   );
   if (p.onSelect)
     return (
-      <Press activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={sentence} onPress={p.onSelect} className={cn("py-3", p.className)}>
+      <Press activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={sentence} onPress={p.onSelect} className="w-full py-3">
         {body}
       </Press>
     );
-  return <View className={cn("py-3", p.className)}>{body}</View>;
+  return <View className="w-full py-3">{body}</View>;
 }
 
 export function ContributorRow(p: ContributorRowProps) {
   const render = (value: number | null, meta?: MetricMeta) => (p.variant === "recovery" ? <RecoveryRow p={p} value={value} meta={meta} /> : <HealthspanRow p={p} value={value} meta={meta} />);
   return (
-    <MetricState metric={p.metric} skeleton={<ContributorRowSkeleton variant={p.variant} />} empty={render(null)} renderReason={(_, meta) => render(null, meta)}>
+    <MetricState metric={p.metric} className={p.className} skeleton={<ContributorRowSkeleton variant={p.variant} />} empty={render(null)} renderReason={(_, meta) => render(null, meta)}>
       {(v, meta) => render(v, meta)}
     </MetricState>
   );
